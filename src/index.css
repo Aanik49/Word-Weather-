@@ -246,6 +246,139 @@
   animation: lobbySunPulse 6s ease-in-out infinite;
 }
 
+@keyframes titleRainDrop {
+  0% {
+    transform: translate3d(0, -16px, 0) scaleX(0.92) scaleY(1.12);
+    opacity: 0.35;
+  }
+  58% {
+    transform: translate3d(0, 2px, 0) scaleX(1.07) scaleY(0.91);
+    opacity: 1;
+  }
+  80% {
+    transform: translate3d(0, -2px, 0) scaleX(0.98) scaleY(1.02);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes titleRainIdle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 2.5px, 0);
+  }
+}
+
+@keyframes titleSnowSettle {
+  0% {
+    transform: translate3d(-5px, -11px, 0) rotate(-5deg);
+    opacity: 0.45;
+  }
+  55% {
+    transform: translate3d(3px, 1px, 0) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes titleSnowIdle {
+  0%,
+  100% {
+    transform: translate3d(-1.5px, 0, 0) rotate(-1deg);
+  }
+  50% {
+    transform: translate3d(1.5px, 2px, 0) rotate(1deg);
+  }
+}
+
+@keyframes titleWindGust {
+  0% {
+    transform: translate3d(-18px, 0, 0) skewX(-16deg);
+    opacity: 0.45;
+  }
+  55% {
+    transform: translate3d(5px, 0, 0) skewX(-8deg);
+    opacity: 1;
+  }
+  82% {
+    transform: translate3d(-1.5px, 0, 0) skewX(2deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) skewX(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes titleWindIdle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) skewX(0deg);
+  }
+  45% {
+    transform: translate3d(3px, 0, 0) skewX(-7deg);
+  }
+  70% {
+    transform: translate3d(1px, 0, 0) skewX(-3deg);
+  }
+}
+
+@keyframes titleSunFloat {
+  0% {
+    transform: translate3d(0, 14px, 0) scale(0.9);
+    opacity: 0.4;
+  }
+  65% {
+    transform: translate3d(0, -5px, 0) scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -2px, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes titleSunIdle {
+  0%,
+  100% {
+    transform: translate3d(0, -1px, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.title-letter-rain {
+  animation:
+    titleRainDrop 420ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    titleRainIdle 1.6s ease-in-out 440ms infinite;
+}
+
+.title-letter-snow {
+  animation:
+    titleSnowSettle 620ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    titleSnowIdle 3.4s ease-in-out 640ms infinite;
+}
+
+.title-letter-wind {
+  animation:
+    titleWindGust 460ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    titleWindIdle 2s ease-in-out 480ms infinite;
+}
+
+.title-letter-sun {
+  animation:
+    titleSunFloat 520ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    titleSunIdle 2.3s ease-in-out 540ms infinite;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -264,7 +397,11 @@
   .lobby-rain-drift,
   .lobby-snow-drift,
   .lobby-wind-sweep,
-  .lobby-sun-pulse {
+  .lobby-sun-pulse,
+  .title-letter-rain,
+  .title-letter-snow,
+  .title-letter-wind,
+  .title-letter-sun {
     animation: none !important;
   }
   .bauhaus-btn,

@@ -9,6 +9,7 @@ import type {
   WeatherType,
 } from '../game/types';
 import { BauhausEmblem, WeatherGlyph } from './GameIcon';
+import { WordWeatherTitle } from './WordWeatherTitle';
 
 interface LobbyScreenProps {
   palette: BauhausPalette;
@@ -191,20 +192,10 @@ export function LobbyScreen({
       <LobbyWeatherBackdrop weather={weather} palette={palette} />
 
       <div className="relative z-10 flex-1 w-full max-w-lg mx-auto flex flex-col items-center justify-between gap-3 sm:gap-5 py-1">
-        {/* 1. TOP GAME NAME LOCKUP (WORD WEATHER) */}
+        {/* 1. TOP GAME NAME LOCKUP (WORD WEATHER — Weather-Reactive Physics Typography) */}
         <header className="w-full flex items-center justify-center gap-3 sm:gap-5 shrink-0 pt-0.5">
           <div className="flex-1 h-[3px]" style={{ backgroundColor: palette.ink }} />
-          <div className="text-center leading-[0.9] select-none shrink-0">
-            <h1 className="font-display font-black tracking-tight text-4xl sm:text-5xl uppercase">
-              Word
-            </h1>
-            <div
-              className="font-display font-black tracking-tight text-4xl sm:text-5xl uppercase"
-              style={{ color: palette.blue }}
-            >
-              Weather
-            </div>
-          </div>
+          <WordWeatherTitle weather={weather} palette={palette} />
           <div className="flex-1 h-[3px]" style={{ backgroundColor: palette.ink }} />
         </header>
 

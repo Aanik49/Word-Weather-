@@ -379,6 +379,185 @@
     titleSunIdle 2.3s ease-in-out 540ms infinite;
 }
 
+@keyframes weekbookRainBob {
+  0% {
+    transform: rotate(0deg) translate3d(0, -3px, 0);
+  }
+  28% {
+    transform: rotate(1.6deg) translate3d(0, 4px, 0);
+  }
+  58% {
+    transform: rotate(-1.2deg) translate3d(0, -1px, 0);
+  }
+  100% {
+    transform: rotate(0deg) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes weekbookRainIdle {
+  0%,
+  100% {
+    transform: rotate(-0.8deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotate(0.8deg) translate3d(0, 2px, 0);
+  }
+}
+
+@keyframes weekbookSnowSway {
+  0% {
+    transform: rotate(-4deg) translate3d(0, -2px, 0);
+  }
+  50% {
+    transform: rotate(3.2deg) translate3d(0, 1px, 0);
+  }
+  100% {
+    transform: rotate(-2.2deg) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes weekbookSnowIdle {
+  0%,
+  100% {
+    transform: rotate(-2.4deg);
+  }
+  50% {
+    transform: rotate(2.4deg);
+  }
+}
+
+@keyframes weekbookWindGust {
+  0% {
+    transform: rotate(0deg);
+  }
+  38% {
+    transform: rotate(-13.5deg) translate3d(4px, -2px, 0);
+  }
+  70% {
+    transform: rotate(-6.5deg) translate3d(2px, -1px, 0);
+  }
+  100% {
+    transform: rotate(-9.5deg) translate3d(3px, -1px, 0);
+  }
+}
+
+@keyframes weekbookWindIdle {
+  0%,
+  100% {
+    transform: rotate(-9.5deg) translate3d(3px, -1px, 0);
+  }
+  45% {
+    transform: rotate(-12.5deg) translate3d(4px, -2px, 0);
+  }
+  75% {
+    transform: rotate(-6.5deg) translate3d(2px, 0, 0);
+  }
+}
+
+@keyframes weekbookSunLift {
+  0% {
+    transform: rotate(0deg) translate3d(0, 5px, 0) scale(0.95);
+  }
+  60% {
+    transform: rotate(2deg) translate3d(0, -4px, 0) scale(1.03);
+  }
+  100% {
+    transform: rotate(0deg) translate3d(0, -2px, 0) scale(1);
+  }
+}
+
+@keyframes weekbookSunIdle {
+  0%,
+  100% {
+    transform: rotate(-1.5deg) translate3d(0, -2px, 0);
+  }
+  50% {
+    transform: rotate(1.5deg) translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes weekbookTapSwing {
+  0% {
+    transform: rotate(0deg) scale(0.96);
+  }
+  35% {
+    transform: rotate(5deg) scale(1.02);
+  }
+  70% {
+    transform: rotate(-3deg) scale(1);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes weekbookDropFall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0, 14px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes weekbookSnowTwinkle {
+  0%,
+  100% {
+    transform: translate3d(0, -3px, 0) rotate(0deg);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(3px, 4px, 0) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+.weekbook-pendulum-rain {
+  transform-origin: 50% 0%;
+  animation:
+    weekbookRainBob 520ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    weekbookRainIdle 1.8s ease-in-out 540ms infinite;
+}
+
+.weekbook-pendulum-snow {
+  transform-origin: 50% 0%;
+  animation:
+    weekbookSnowSway 900ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    weekbookSnowIdle 3.8s ease-in-out 920ms infinite;
+}
+
+.weekbook-pendulum-wind {
+  transform-origin: 50% 0%;
+  animation:
+    weekbookWindGust 640ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    weekbookWindIdle 1.9s ease-in-out 660ms infinite;
+}
+
+.weekbook-pendulum-sun {
+  transform-origin: 50% 0%;
+  animation:
+    weekbookSunLift 620ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    weekbookSunIdle 2.8s ease-in-out 640ms infinite;
+}
+
+.weekbook-tap-swing {
+  transform-origin: 50% 0%;
+  animation: weekbookTapSwing 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.weekbook-drop {
+  animation: weekbookDropFall 1.05s linear infinite;
+}
+
+.weekbook-flake {
+  animation: weekbookSnowTwinkle 2.6s ease-in-out infinite;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -401,7 +580,14 @@
   .title-letter-rain,
   .title-letter-snow,
   .title-letter-wind,
-  .title-letter-sun {
+  .title-letter-sun,
+  .weekbook-pendulum-rain,
+  .weekbook-pendulum-snow,
+  .weekbook-pendulum-wind,
+  .weekbook-pendulum-sun,
+  .weekbook-tap-swing,
+  .weekbook-drop,
+  .weekbook-flake {
     animation: none !important;
   }
   .bauhaus-btn,

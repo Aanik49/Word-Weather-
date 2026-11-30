@@ -22,6 +22,9 @@ interface GameplayScreenProps {
   initialWeather: WeatherType;
   palette: BauhausPalette;
   settings: GameSettings;
+  weekBookDay?: number;
+  initialWeekBookWords?: string[];
+  onWeekBookWordFound?: (word: string, weather: WeatherType) => void;
   onWeatherChange: (weather: WeatherType) => void;
   onExitToLobby: () => void;
   onOpenSettings: () => void;
@@ -47,6 +50,9 @@ const INITIAL_HUD: HudSnapshot = {
   isCurrentWordValid: false,
   physicsClusterReady: false,
   alignedWordsCount: 0,
+  weekBookDay: 1,
+  weekBookCollectedCount: 0,
+  weekBookGoal: 10,
 };
 
 export function GameplayScreen({
@@ -54,6 +60,9 @@ export function GameplayScreen({
   initialWeather,
   palette,
   settings,
+  weekBookDay = 1,
+  initialWeekBookWords = [],
+  onWeekBookWordFound,
   onWeatherChange,
   onExitToLobby,
   onOpenSettings,
@@ -72,11 +81,14 @@ export function GameplayScreen({
   const [shakeTray, setShakeTray] = useState(false);
   const [summary, setSummary] = useState<RoundSummaryData | null>(null);
   const [shareFeedback, setShareFeedback] = useState<'idle' | 'copied' | 'shared'>('idle');
+  const [completedBookPage, setCompletedBookPage] = useState<{ dayNumber: number; words: string[] } | null>(null);
 
   const onWeatherChangeRef = useRef(onWeatherChange);
   onWeatherChangeRef.current = onWeatherChange;
   const onRecordRoundRef = useRef(onRecordRound);
   onRecordRoundRef.current = onRecordRound;
+  const onWeekBookWordFoundRef = useRef(onWeekBookWordFound);
+  onWeekBookWordFoundRef.current = onWeekBookWordFound;
 
   const isMuted = !settings.musicEnabled && !settings.sfxEnabled;
 
@@ -111,14 +123,29 @@ export function GameplayScreen({
         setSummary(recorded);
         setPhase('ROUND_SUMMARY');
       },
+      onWeekBookWordFound: (word, w) => {
+        onWeekBookWordFoundRef.current?.(word, w);
+      },
+      onWeekBookDayComplete: (dayNumber, words) => {
+        setCompletedBookPage({ dayNumber, words });
+        setPhase('WEEKBOOK_PAGE');
+      },
     });
 
     engineRef.current = engine;
-    engine.start(mode, initialWeather);
+    engine.start(
+      mode,
+      initialWeather,
+      mode === 'weekbook'
+        ? { dayNumber: weekBookDay, collectedWords: initialWeekBookWords }
+        : undefined,
+    );
     showToast(
       mode === 'zen'
         ? 'Zen Mode · Untimed calm weather · Take your time'
-        : 'Tap clouds to change weather · Swipe sky for wind',
+        : mode === 'weekbook'
+          ? `Week Book Day ${weekBookDay} · Collect ${10 - initialWeekBookWords.length} more word${10 - initialWeekBookWords.length === 1 ? '' : 's'}`
+          : 'Tap clouds to change weather · Swipe sky for wind',
       2400,
     );
 
@@ -211,13 +238,21 @@ export function GameplayScreen({
     setSummary(null);
     setShareFeedback('idle');
     setPhase('ACTIVE');
-    engine.start(mode, hud.weather);
+    engine.start(
+      mode,
+      hud.weather,
+      mode === 'weekbook'
+        ? { dayNumber: weekBookDay, collectedWords: initialWeekBookWords }
+        : undefined,
+    );
     showToast(
       mode === 'daily'
         ? `Daily Challenge · Find ${getDailyTargetWord()}`
         : mode === 'zen'
           ? 'Zen Mode · Calm weather refreshed'
-          : 'New session started',
+          : mode === 'weekbook'
+            ? `Week Book · Day ${weekBookDay} refreshed`
+            : 'New session started',
       1800,
     );
   };
@@ -262,7 +297,13 @@ export function GameplayScreen({
             </button>
             <div className="hidden sm:flex flex-col leading-tight">
               <span className="font-display font-black text-xs uppercase tracking-wider">
-                {mode === 'daily' ? 'Daily Cloud' : mode === 'zen' ? 'Zen Mode' : `Level ${hud.level}`}
+                {mode === 'daily'
+                  ? 'Daily Cloud'
+                  : mode === 'zen'
+                    ? 'Zen Mode'
+                    : mode === 'weekbook'
+                      ? `Week Book · Day ${hud.weekBookDay}`
+                      : `Level ${hud.level}`}
               </span>
               {mode === 'daily' ? (
                 <span
@@ -275,6 +316,10 @@ export function GameplayScreen({
               ) : mode === 'zen' ? (
                 <span className="text-[11px] font-semibold opacity-75">
                   Calm Physics · Untimed
+                </span>
+              ) : mode === 'weekbook' ? (
+                <span className="text-[11px] font-bold" style={{ color: palette.blue }}>
+                  Daily Page · {hud.weekBookCollectedCount}/{hud.weekBookGoal} Words
                 </span>
               ) : (
                 <span className="text-[11px] font-semibold opacity-75">
@@ -299,13 +344,13 @@ export function GameplayScreen({
             <div className="px-2.5 sm:px-4 py-0.5 border-r-[3px] text-center" style={{ borderColor: palette.ink }}>
               <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider">Words</div>
               <div className="font-mono-num font-bold text-sm sm:text-base leading-tight">
-                {hud.wordsCount}
+                {mode === 'weekbook' ? hud.weekBookCollectedCount : hud.wordsCount}
               </div>
             </div>
 
             <div className="px-2.5 sm:px-4 py-0.5 text-center min-w-[54px]">
               <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider">
-                {mode === 'daily' ? 'Time' : mode === 'zen' ? 'Pace' : 'Goal'}
+                {mode === 'daily' ? 'Time' : mode === 'zen' ? 'Pace' : mode === 'weekbook' ? `Day ${hud.weekBookDay}` : 'Goal'}
               </div>
               <div
                 className="font-mono-num font-bold text-sm sm:text-base leading-tight"
@@ -317,7 +362,9 @@ export function GameplayScreen({
                   ? `${Math.max(0, Math.ceil(hud.dailyTimer))}s`
                   : mode === 'zen'
                     ? '∞'
-                    : `${hud.levelWords}/${hud.levelGoal}`}
+                    : mode === 'weekbook'
+                      ? `${hud.weekBookCollectedCount}/${hud.weekBookGoal}`
+                      : `${hud.levelWords}/${hud.levelGoal}`}
               </div>
             </div>
           </div>
@@ -819,6 +866,94 @@ export function GameplayScreen({
                 }}
                 className="bauhaus-btn h-12 font-display font-extrabold text-sm uppercase tracking-wider cursor-pointer"
                 style={{ backgroundColor: palette.paper, color: palette.ink }}
+              >
+                Lobby
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* WEEK BOOK ARCHIVAL PAGE REVEAL (Appears after 10/10 words found & all letters cleared) */}
+      {phase === 'WEEKBOOK_PAGE' && completedBookPage && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/35"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Day ${completedBookPage.dayNumber} Exploring Words`}
+        >
+          <div
+            className="stamp-pop relative w-full max-w-md border-[3px] flex overflow-hidden"
+            style={{
+              borderColor: palette.ink,
+              backgroundColor: palette.card,
+              color: palette.ink,
+              boxShadow: `9px 9px 0px ${palette.ink}`,
+            }}
+          >
+            {/* Left Archival Book Margin Binding Strip */}
+            <div
+              aria-hidden="true"
+              className="w-5 sm:w-6 shrink-0 border-r-[3px] flex flex-col items-center justify-evenly py-6"
+              style={{ borderColor: palette.ink, backgroundColor: palette.paper }}
+            >
+              <span className="w-2.5 h-2.5 rounded-full border-[2px]" style={{ borderColor: palette.ink, backgroundColor: palette.red }} />
+              <span className="w-2.5 h-2.5 rounded-full border-[2px]" style={{ borderColor: palette.ink, backgroundColor: palette.yellow }} />
+              <span className="w-2.5 h-2.5 rounded-full border-[2px]" style={{ borderColor: palette.ink, backgroundColor: palette.blue }} />
+            </div>
+
+            {/* Book Page Content */}
+            <div className="flex-1 p-4 sm:p-5 flex flex-col gap-3.5 min-w-0">
+              <div
+                className="border-b-[3px] pb-3 flex items-center justify-between gap-2"
+                style={{ borderColor: palette.ink }}
+              >
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono-num font-bold uppercase tracking-widest opacity-70">
+                    Word Weather · Page 0{completedBookPage.dayNumber}
+                  </div>
+                  <h2 className="font-display font-black text-lg sm:text-xl uppercase tracking-tight leading-tight mt-0.5">
+                    Day {completedBookPage.dayNumber} Exploring Words
+                  </h2>
+                </div>
+                <span
+                  className="px-2.5 py-1 border-[2.5px] font-mono-num font-black text-xs shrink-0"
+                  style={{ borderColor: palette.ink, backgroundColor: palette.yellow, color: palette.ink }}
+                >
+                  10/10
+                </span>
+              </div>
+
+              {/* 10 Collected Words Typeset on the Book Page */}
+              <div className="grid grid-cols-2 gap-2">
+                {completedBookPage.words.slice(0, 10).map((word, idx) => (
+                  <div
+                    key={`${word}-${idx}`}
+                    className="border-[2px] px-2.5 py-2 flex items-center gap-2"
+                    style={{ borderColor: palette.ink, backgroundColor: palette.paper }}
+                  >
+                    <span
+                      className="font-mono-num text-[10px] font-extrabold shrink-0"
+                      style={{ color: palette.blue }}
+                    >
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="font-display font-black text-xs sm:text-sm uppercase truncate">
+                      {word}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Lobby Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playUiClick();
+                  onExitToLobby();
+                }}
+                className="bauhaus-btn w-full h-12 mt-1 font-display font-black text-sm uppercase tracking-wider cursor-pointer"
+                style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
               >
                 Lobby
               </button>

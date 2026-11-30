@@ -27,6 +27,8 @@ export interface EngineCallbacks {
   onToast: (message: string, durationMs?: number) => void;
   onInvalidShake: () => void;
   onRoundComplete: (summary: RoundSummaryData) => void;
+  onWeekBookWordFound?: (word: string, weather: WeatherType) => void;
+  onWeekBookDayComplete?: (dayNumber: number, words: string[]) => void;
 }
 
 const BURST_POOL_SIZE = 96;
@@ -65,6 +67,9 @@ export class WordWeatherEngine {
   private dailyTargetWord = 'CLOUD';
   private dailyTargetFound = false;
   private roundFinished = false;
+  private weekBookDay = 1;
+  private weekBookCollectedWords: string[] = [];
+  private readonly weekBookGoal = 10;
 
   // Entities
   private clouds: CloudEntity[] = [];
@@ -136,7 +141,11 @@ export class WordWeatherEngine {
   // ---------------------------------------------------------------------------
   // LIFECYCLE & PUBLIC API
   // ---------------------------------------------------------------------------
-  public start(mode: GameMode, initialWeather?: WeatherType): void {
+  public start(
+    mode: GameMode,
+    initialWeather?: WeatherType,
+    weekBookOptions?: { dayNumber: number; collectedWords: string[] },
+  ): void {
     this.mode = mode;
     if (initialWeather) {
       this.weather = initialWeather;
@@ -157,6 +166,8 @@ export class WordWeatherEngine {
     this.dailyTimer = 90;
     this.dailyTargetWord = getDailyTargetWord();
     this.dailyTargetFound = false;
+    this.weekBookDay = weekBookOptions?.dayNumber ?? 1;
+    this.weekBookCollectedWords = weekBookOptions ? [...weekBookOptions.collectedWords] : [];
     this.selectedIds = [];
     this.alignedWords = [];
     this.popups = [];
@@ -334,6 +345,13 @@ export class WordWeatherEngine {
       return;
     }
 
+    if (this.mode === 'weekbook' && this.weekBookCollectedWords.includes(word)) {
+      audioEngine.playReject();
+      this.callbacks.onInvalidShake();
+      this.callbacks.onToast(`"${word}" already collected for Day ${this.weekBookDay}`, 1500);
+      return;
+    }
+
     // Evaluate Physics Bonus:
     // 1. Aligned row capture (+100%)
     // 2. Tight physical proximity cluster (+50%)
@@ -407,9 +425,29 @@ export class WordWeatherEngine {
 
     audioEngine.playWordVictory(word.length, hasPhysicsBonus);
 
-    // Remove used tiles and replenish from clouds
+    // Remove used tiles
     this.letters = this.letters.filter((l) => !usedSet.has(l.id));
     this.selectedIds = [];
+
+    if (this.mode === 'weekbook') {
+      this.weekBookCollectedWords = [...this.weekBookCollectedWords, word].slice(0, this.weekBookGoal);
+      this.callbacks.onWeekBookWordFound?.(word, this.weather);
+
+      if (this.weekBookCollectedWords.length >= this.weekBookGoal) {
+        // Day 10/10 target achieved: sweep ALL remaining letters off the screen cleanly
+        this.letters.forEach((tile) => this.spawnGeometricBurst(tile.x, tile.y, 4));
+        this.letters = [];
+        this.selectedIds = [];
+        this.alignedWords = [];
+        this.roundFinished = true;
+        audioEngine.setWindIntensity(0, false);
+        audioEngine.playWordVictory(6, true);
+        this.emitHud();
+        this.callbacks.onWeekBookDayComplete?.(this.weekBookDay, [...this.weekBookCollectedWords]);
+        return;
+      }
+    }
+
     const spawnCount = Math.min(5, word.length);
     for (let i = 0; i < spawnCount; i++) {
       this.spawnLetter();
@@ -418,7 +456,13 @@ export class WordWeatherEngine {
     this.scanAlignedWords();
     this.emitHud();
 
-    if (isDailyTarget) {
+    if (this.mode === 'weekbook') {
+      const remaining = Math.max(0, this.weekBookGoal - this.weekBookCollectedWords.length);
+      this.callbacks.onToast(
+        `Day ${this.weekBookDay} · ${this.weekBookCollectedWords.length}/${this.weekBookGoal} (${remaining} left)`,
+        1500,
+      );
+    } else if (isDailyTarget) {
       this.callbacks.onToast(`Daily word "${this.dailyTargetWord}" found! +250`, 2000);
     } else if (leveledUp) {
       this.callbacks.onToast(`Level ${this.level} reached`, 1600);
@@ -723,12 +767,14 @@ export class WordWeatherEngine {
       if (c.ripple > 0) c.ripple = Math.max(0, c.ripple - dt * 2.1);
     }
 
-    // Replenish tiles smoothly
+    // Replenish tiles smoothly (halt spawning once round is finished)
     const cap = this.width < 640 ? 20 : 26;
-    this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0 && this.letters.length < cap) {
-      this.spawnLetter();
-      this.spawnTimer = isZen ? 1.4 : this.weather === 'rain' ? 0.85 : 1.25;
+    if (!this.roundFinished) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0 && this.letters.length < cap) {
+        this.spawnLetter();
+        this.spawnTimer = isZen ? 1.4 : this.weather === 'rain' ? 0.85 : 1.25;
+      }
     }
 
     const ceilY = this.getCeilingY();
@@ -1696,6 +1742,9 @@ export class WordWeatherEngine {
       isCurrentWordValid,
       physicsClusterReady: isCurrentWordValid && this.isSelectionPhysicallyClustered(chosen),
       alignedWordsCount: this.alignedWords.length,
+      weekBookDay: this.weekBookDay,
+      weekBookCollectedCount: this.weekBookCollectedWords.length,
+      weekBookGoal: this.weekBookGoal,
     });
   }
 }

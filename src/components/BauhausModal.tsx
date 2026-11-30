@@ -1,4 +1,5 @@
-import { Lock, X } from 'lucide-react';
+import { useState } from 'react';
+import { Download, Lock, Play, X } from 'lucide-react';
 import { audioEngine } from '../game/audioEngine';
 import {
   getPaletteUnlockProgress,
@@ -7,12 +8,15 @@ import {
   WEATHER_META,
   WEATHER_ORDER,
 } from '../game/palettes';
+import { getArchiveDaysRemaining } from '../game/weekBook';
+import { downloadAnimatedWeekBook } from '../game/weekBookExport';
 import type {
   BauhausPalette,
   GameSettings,
   ModalType,
   PaletteId,
   PlayerStats,
+  SavedWeekBookArchive,
 } from '../game/types';
 import { WeatherGlyph } from './GameIcon';
 
@@ -21,10 +25,13 @@ interface BauhausModalProps {
   palette: BauhausPalette;
   settings: GameSettings;
   stats: PlayerStats;
+  savedWeekBookArchive: SavedWeekBookArchive | null;
+  weekBookCurrentDay: number;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onSelectPalette: (id: PaletteId) => void;
   onReplaySplash: () => void;
+  onReplayWeekBookFinale: () => void;
 }
 
 export function BauhausModal({
@@ -32,12 +39,31 @@ export function BauhausModal({
   palette,
   settings,
   stats,
+  savedWeekBookArchive,
+  weekBookCurrentDay,
   onClose,
   onUpdateSettings,
   onSelectPalette,
   onReplaySplash,
+  onReplayWeekBookFinale,
 }: BauhausModalProps) {
+  const [downloadingBook, setDownloadingBook] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+
   if (!modal) return null;
+
+  const archiveDaysLeft = getArchiveDaysRemaining(savedWeekBookArchive);
+  const hasDownloadableBook = Boolean(savedWeekBookArchive && archiveDaysLeft > 0);
+
+  const handleDownloadSavedBook = async () => {
+    if (!savedWeekBookArchive || downloadingBook) return;
+    audioEngine.playUiClick();
+    setDownloadingBook(true);
+    setDownloadProgress(5);
+    await downloadAnimatedWeekBook(savedWeekBookArchive, (pct) => setDownloadProgress(pct));
+    setDownloadingBook(false);
+    audioEngine.playWordVictory(5, true);
+  };
 
   const heading =
     modal === 'settings'
@@ -347,6 +373,78 @@ export function BauhausModal({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Week Book Download (Stored for 7 days until replaced by next completed Week Book) */}
+              <div className="border-[3px] p-3.5 space-y-2.5" style={{ borderColor: palette.ink, backgroundColor: palette.card }}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-sm">Week Book Download</div>
+                    <div className="text-xs opacity-75 leading-snug mt-0.5">
+                      before new book make, this will be available for downloading
+                    </div>
+                  </div>
+                  {hasDownloadableBook && (
+                    <span
+                      className="px-2 py-0.5 border-[2px] font-mono-num font-bold text-[10px] shrink-0 whitespace-nowrap"
+                      style={{ borderColor: palette.ink, backgroundColor: palette.yellow, color: palette.ink }}
+                    >
+                      {archiveDaysLeft}d left
+                    </span>
+                  )}
+                </div>
+
+                {hasDownloadableBook ? (
+                  <div className="space-y-2">
+                    {downloadingBook && (
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[11px] font-bold">
+                          <span>Rendering animation…</span>
+                          <span className="font-mono-num">{downloadProgress}%</span>
+                        </div>
+                        <div
+                          className="w-full h-2 border-[1.5px] overflow-hidden"
+                          style={{ borderColor: palette.ink, backgroundColor: palette.paper }}
+                        >
+                          <div
+                            className="h-full transition-[width] duration-150"
+                            style={{ width: `${downloadProgress}%`, backgroundColor: palette.red }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={downloadingBook}
+                        onClick={handleDownloadSavedBook}
+                        className="bauhaus-btn h-10 px-3 flex items-center justify-center gap-1.5 font-display font-black text-xs uppercase cursor-pointer disabled:opacity-60"
+                        style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
+                      >
+                        <Download className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                        <span>{downloadingBook ? 'Saving…' : 'Download'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={downloadingBook}
+                        onClick={() => {
+                          audioEngine.playUiClick();
+                          onClose();
+                          onReplayWeekBookFinale();
+                        }}
+                        className="bauhaus-btn h-10 px-3 flex items-center justify-center gap-1.5 font-display font-black text-xs uppercase cursor-pointer disabled:opacity-60"
+                        style={{ backgroundColor: palette.yellow, color: palette.ink }}
+                      >
+                        <Play className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                        <span>Preview</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-[11px] font-semibold opacity-70">
+                    Day {weekBookCurrentDay}/7 in progress · Complete all 7 days to unlock your animated Week Book download.
+                  </div>
+                )}
               </div>
             </>
           )}

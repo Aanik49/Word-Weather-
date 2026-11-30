@@ -1,8 +1,8 @@
-export type ScreenState = 'SPLASH' | 'LOBBY' | 'PLAYING';
+export type ScreenState = 'SPLASH' | 'LOBBY' | 'PLAYING' | 'WEEKBOOK_CEREMONY' | 'DAY7_FINALE';
 
-export type PlayPhase = 'ACTIVE' | 'PAUSED' | 'ROUND_SUMMARY';
+export type PlayPhase = 'ACTIVE' | 'PAUSED' | 'ROUND_SUMMARY' | 'WEEKBOOK_PAGE';
 
-export type GameMode = 'classic' | 'daily' | 'zen';
+export type GameMode = 'classic' | 'daily' | 'zen' | 'weekbook';
 
 export type WeatherType = 'rain' | 'snow' | 'wind' | 'sun';
 
@@ -51,6 +51,34 @@ export interface PlayerStats {
   dailyStreak: number;
   equippedPalette: PaletteId;
   unlockedPalettes: PaletteId[];
+}
+
+export interface WeekBookDayEntry {
+  dayNumber: number; // 1..7
+  dateKey: string;
+  words: string[];
+  completed: boolean;
+  attachedToBook: boolean;
+  weatherHighlights: WeatherType[];
+}
+
+export interface SavedWeekBookArchive {
+  id: string;
+  createdAt: number;
+  expiresAt: number;
+  weekStartDate: string;
+  weekEndDate: string;
+  days: WeekBookDayEntry[];
+  paletteId: PaletteId;
+}
+
+export interface WeekBookState {
+  weekId: string;
+  currentDayNumber: number; // 1..7
+  days: WeekBookDayEntry[];
+  lastCompletedDateKey: string | null;
+  pendingAttachDay: number | null;
+  savedArchive: SavedWeekBookArchive | null;
 }
 
 export interface LetterTile {
@@ -149,6 +177,9 @@ export interface HudSnapshot {
   isCurrentWordValid: boolean;
   physicsClusterReady: boolean;
   alignedWordsCount: number;
+  weekBookDay: number;
+  weekBookCollectedCount: number;
+  weekBookGoal: number;
 }
 
 export interface RoundSummaryData {

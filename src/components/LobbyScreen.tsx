@@ -1,24 +1,36 @@
 import { audioEngine } from '../game/audioEngine';
 import { getDailyTargetWord } from '../game/dictionary';
 import { getWeatherColors, WEATHER_META, WEATHER_ORDER } from '../game/palettes';
+import {
+  getAttachedDaysCount,
+  getCurrentWeekBookDay,
+  isWeekBookLockedForToday,
+  WEEK_BOOK_DAILY_GOAL,
+} from '../game/weekBook';
 import type {
   BauhausPalette,
   GameMode,
   ModalType,
   PlayerStats,
   WeatherType,
+  WeekBookState,
 } from '../game/types';
 import { BauhausEmblem, WeatherGlyph } from './GameIcon';
-import { WordWeatherTitle } from './WordWeatherTitle';
+import { WeekBookButton } from './WeekBookButton';
 
 interface LobbyScreenProps {
   palette: BauhausPalette;
   weather: WeatherType;
   stats: PlayerStats;
+  weekBookState: WeekBookState;
+  lobbyToast: string | null;
   onSelectWeather: (weather: WeatherType) => void;
   onCycleWeather: () => void;
   onStartGame: (mode: GameMode) => void;
   onOpenModal: (modal: ModalType) => void;
+  onClickHangingBook: () => void;
+  onLockedWeekBookTap: () => void;
+  onTestDay7: () => void;
 }
 
 /** Weather-reactive Bauhaus geometric poster background for the Lobby */
@@ -171,36 +183,104 @@ export function LobbyScreen({
   palette,
   weather,
   stats,
+  weekBookState,
+  lobbyToast,
   onSelectWeather,
   onCycleWeather,
   onStartGame,
   onOpenModal,
+  onClickHangingBook,
+  onLockedWeekBookTap,
+  onTestDay7,
 }: LobbyScreenProps) {
   const dailyTarget = getDailyTargetWord();
+  const currentBookDay = getCurrentWeekBookDay(weekBookState);
+  const weekBookLocked = isWeekBookLockedForToday(weekBookState);
+  const pendingAttach = weekBookState.pendingAttachDay !== null;
+  const attachedCount = getAttachedDaysCount(weekBookState);
 
   return (
     <section
-      className="relative z-20 w-full h-full flex flex-col justify-between overflow-y-auto no-scrollbar px-4 sm:px-6"
+      className="relative z-20 w-full h-full flex flex-col justify-between overflow-hidden px-4 sm:px-6"
       style={{
         backgroundColor: palette.paper,
         color: palette.ink,
-        paddingTop: 'max(1rem, var(--safe-top))',
-        paddingBottom: 'max(2.5rem, calc(var(--safe-bottom) + 1.75rem))',
+        paddingTop: 'max(0.75rem, var(--safe-top))',
+        paddingBottom: 'max(1.25rem, calc(var(--safe-bottom) + 0.75rem))',
       }}
     >
       {/* Dynamic Weather-Reactive Bauhaus Poster Background */}
       <LobbyWeatherBackdrop weather={weather} palette={palette} />
 
-      <div className="relative z-10 flex-1 w-full max-w-lg mx-auto flex flex-col items-center justify-between gap-3 sm:gap-5 py-1">
-        {/* 1. TOP GAME NAME LOCKUP (WORD WEATHER — Weather-Reactive Physics Typography) */}
-        <header className="w-full flex items-center justify-center gap-3 sm:gap-5 shrink-0 pt-0.5">
-          <div className="flex-1 h-[3px]" style={{ backgroundColor: palette.ink }} />
-          <WordWeatherTitle weather={weather} palette={palette} />
-          <div className="flex-1 h-[3px]" style={{ backgroundColor: palette.ink }} />
-        </header>
+      {/* Small Top-Right Test Button for Day 7 Page-Turning Finale & Save Book */}
+      <button
+        type="button"
+        onClick={() => {
+          audioEngine.unlock();
+          audioEngine.playUiClick();
+          onTestDay7();
+        }}
+        title="Test Day 7 Book Finale & Save Book"
+        className="bauhaus-btn absolute right-3 sm:right-4 z-30 h-7 px-2 font-mono-num font-black text-[10px] uppercase tracking-wider cursor-pointer"
+        style={{
+          top: 'max(0.65rem, var(--safe-top))',
+          backgroundColor: palette.yellow,
+          color: palette.ink,
+          borderColor: palette.ink,
+          boxShadow: `2.5px 2.5px 0px ${palette.ink}`,
+        }}
+      >
+        Day 7
+      </button>
 
-        {/* 2. ANIMATED BAUHAUS WEATHER EMBLEM ICON (Slightly Higher & Larger) */}
-        <div className="flex-1 flex flex-col items-center justify-center -mt-3 sm:-mt-4 gap-1.5 min-h-0">
+      {/* Non-blocking Bauhaus Lobby Toast (e.g., "Wait for Tomorrow") */}
+      {lobbyToast && (
+        <div className="pointer-events-none fixed top-5 left-1/2 -translate-x-1/2 z-50 max-w-[90%]">
+          <div
+            className="stamp-pop border-[3px] px-4 py-1.5 font-display font-black text-xs sm:text-sm uppercase tracking-wider whitespace-nowrap"
+            style={{
+              borderColor: palette.ink,
+              backgroundColor: palette.yellow,
+              color: palette.ink,
+              boxShadow: `4px 4px 0px ${palette.ink}`,
+            }}
+          >
+            {lobbyToast}
+          </div>
+        </div>
+      )}
+
+      <div className="relative z-10 flex-1 w-full max-w-lg mx-auto flex flex-col items-center justify-between gap-2 sm:gap-3 min-h-0">
+        {/* 1. TOP GAME NAME LOCKUP (STATIC) + HANGING BAUHAUS BOOK */}
+        <div className="w-full flex flex-col items-center shrink-0">
+          <header className="w-full flex items-center justify-center gap-3 sm:gap-5">
+            <div className="flex-1 h-[3px]" style={{ backgroundColor: palette.ink }} />
+            <div className="text-center leading-[0.86] select-none shrink-0">
+              <h1 className="font-display font-black tracking-tight text-3xl sm:text-5xl uppercase">
+                Word
+              </h1>
+              <div
+                className="font-display font-black tracking-tight text-3xl sm:text-5xl uppercase"
+                style={{ color: palette.blue }}
+              >
+                Weather
+              </div>
+            </div>
+            <div className="flex-1 h-[3px]" style={{ backgroundColor: palette.ink }} />
+          </header>
+
+          {/* Text-free hanging Bauhaus book connected directly below WORD WEATHER by a rope */}
+          <WeekBookButton
+            weather={weather}
+            palette={palette}
+            highlightReady={pendingAttach}
+            completedDaysCount={attachedCount}
+            onPress={onClickHangingBook}
+          />
+        </div>
+
+        {/* 2. ANIMATED BAUHAUS WEATHER EMBLEM ICON */}
+        <div className="flex-1 flex flex-col items-center justify-center gap-1 min-h-0">
           <BauhausEmblem
             weather={weather}
             palette={palette}
@@ -209,16 +289,16 @@ export function LobbyScreen({
               onCycleWeather();
             }}
           />
-          <div className="text-xs sm:text-sm font-bold opacity-80 text-center">
+          <div className="text-xs sm:text-sm font-bold opacity-80 text-center leading-tight">
             {WEATHER_META[weather].shortHint}
           </div>
         </div>
 
-        {/* 3. WEATHER SELECT SECTION + 4. BOTTOM ACTION BUTTONS (Elevated Higher) */}
-        <div className="w-full flex flex-col items-center gap-3.5 sm:gap-4 shrink-0 mb-3 sm:mb-4">
+        {/* 3. WEATHER SELECT SECTION + 4. BOTTOM ACTION BUTTONS */}
+        <div className="w-full flex flex-col items-center gap-2.5 sm:gap-3 shrink-0 mb-1 sm:mb-2">
           {/* Weather Select 4-Column Boxed Strip */}
           <div className="w-full flex flex-col items-center">
-            <div className="text-[11px] font-display font-extrabold tracking-widest uppercase mb-1.5">
+            <div className="text-[10px] sm:text-[11px] font-display font-extrabold tracking-widest uppercase mb-1">
               Weather Select
             </div>
             <div
@@ -238,7 +318,7 @@ export function LobbyScreen({
                       audioEngine.unlock();
                       onSelectWeather(w);
                     }}
-                    className={`bauhaus-press min-h-[58px] py-2 px-1 flex flex-col items-center justify-center gap-1 cursor-pointer ${
+                    className={`bauhaus-press min-h-[50px] sm:min-h-[54px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
                       idx < 3 ? 'border-r-[3px]' : ''
                     }`}
                     style={{
@@ -247,7 +327,7 @@ export function LobbyScreen({
                       color: colors.fg,
                     }}
                   >
-                    <WeatherGlyph weather={w} className="w-6 h-6" />
+                    <WeatherGlyph weather={w} className="w-5 h-5 sm:w-6 sm:h-6" />
                     <span className="text-[10px] font-display font-extrabold tracking-wider uppercase whitespace-nowrap">
                       {WEATHER_META[w].label}
                     </span>
@@ -257,16 +337,16 @@ export function LobbyScreen({
             </div>
           </div>
 
-          {/* Bottom Action Buttons: PLAY (Red) · ZEN MODE (Yellow) · DAILY CHALLENGE (Blue) */}
-          <div className="w-full grid grid-cols-3 gap-2.5 sm:gap-3.5 items-stretch">
-            {/* PLAY */}
+          {/* Bottom Action Section: PLAY (Col 1) · Right Col 2-3 (Row 1: ZEN MODE · Row 2: DAILY CHALLENGE + WEEK BOOK) */}
+          <div className="w-full grid grid-cols-3 gap-2.5 sm:gap-3.5 h-[84px] sm:h-[90px]">
+            {/* PLAY (Unchanged size & placement) */}
             <button
               type="button"
               onClick={() => {
                 audioEngine.unlock();
                 onStartGame('classic');
               }}
-              className="bauhaus-btn min-h-[82px] sm:min-h-[88px] flex flex-col items-center justify-center px-2 py-2.5 text-center cursor-pointer"
+              className="bauhaus-btn h-full flex flex-col items-center justify-center px-2 py-2 text-center cursor-pointer"
               style={{
                 backgroundColor: palette.red,
                 color: '#F4F1DE',
@@ -284,59 +364,185 @@ export function LobbyScreen({
               </span>
             </button>
 
-            {/* ZEN MODE (Center Triad · Full Yellow) */}
-            <button
-              type="button"
-              onClick={() => {
-                audioEngine.unlock();
-                onStartGame('zen');
-              }}
-              className="bauhaus-btn min-h-[82px] sm:min-h-[88px] flex flex-col items-center justify-center px-2 py-2.5 text-center cursor-pointer"
-              style={{
-                backgroundColor: palette.yellow,
-                color: palette.ink,
-                borderColor: palette.ink,
-              }}
-            >
-              <span
-                className="font-display font-black text-xs sm:text-sm leading-tight tracking-wide uppercase"
-                style={{ textShadow: '1.5px 1.5px 0px rgba(244, 241, 222, 0.9)' }}
+            {/* RIGHT 2-ROW STACK (Exact same total height as PLAY) */}
+            <div className="col-span-2 grid grid-rows-2 gap-1.5 sm:gap-2 h-full min-h-0">
+              {/* Row 1: ZEN MODE (Full width across cols 2 & 3) */}
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.unlock();
+                  onStartGame('zen');
+                }}
+                className="bauhaus-btn w-full h-full min-h-0 px-3 flex items-center justify-between gap-2 cursor-pointer"
+                style={{
+                  backgroundColor: palette.yellow,
+                  color: palette.ink,
+                  borderColor: palette.ink,
+                }}
               >
-                Zen
-                <br />
-                Mode
-              </span>
-              <span className="text-[10px] font-bold opacity-85 mt-1 whitespace-nowrap">
-                Untimed · Calm
-              </span>
-            </button>
+                <span
+                  className="font-display font-black text-xs sm:text-sm leading-none tracking-wide uppercase whitespace-nowrap"
+                  style={{ textShadow: '1.5px 1.5px 0px rgba(244, 241, 222, 0.9)' }}
+                >
+                  Zen Mode
+                </span>
+                <span className="text-[10px] font-bold opacity-85 whitespace-nowrap">
+                  Untimed · Calm
+                </span>
+              </button>
 
-            {/* DAILY CHALLENGE */}
-            <button
-              type="button"
-              onClick={() => {
-                audioEngine.unlock();
-                onStartGame('daily');
-              }}
-              className="bauhaus-btn min-h-[82px] sm:min-h-[88px] flex flex-col items-center justify-center px-2 py-2.5 text-center cursor-pointer"
-              style={{
-                backgroundColor: palette.blue,
-                color: '#F4F1DE',
-                borderColor: palette.ink,
-              }}
-            >
-              <span
-                className="font-display font-black text-xs sm:text-sm leading-tight tracking-wide uppercase"
-                style={{ textShadow: `2px 2px 0px ${palette.ink}` }}
-              >
-                Daily
-                <br />
-                Challenge
-              </span>
-              <span className="text-[10px] font-bold opacity-90 mt-1">
-                90s · {dailyTarget}
-              </span>
-            </button>
+              {/* Row 2: DAILY CHALLENGE + BAUHAUS WEEK BOOK */}
+              <div className="grid grid-cols-2 gap-1.5 sm:gap-2 h-full min-h-0">
+                {/* DAILY CHALLENGE */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.unlock();
+                    onStartGame('daily');
+                  }}
+                  className="bauhaus-btn h-full min-h-0 px-1.5 flex flex-col items-center justify-center text-center leading-none cursor-pointer overflow-hidden"
+                  style={{
+                    backgroundColor: palette.blue,
+                    color: '#F4F1DE',
+                    borderColor: palette.ink,
+                  }}
+                >
+                  <span
+                    className="font-display font-black text-[10px] sm:text-[11px] leading-none tracking-tight uppercase whitespace-nowrap"
+                    style={{ textShadow: `1.5px 1.5px 0px ${palette.ink}` }}
+                  >
+                    Daily Challenge
+                  </span>
+                  <span className="text-[9px] font-bold opacity-90 mt-0.5 truncate max-w-full">
+                    90s · {dailyTarget}
+                  </span>
+                </button>
+
+                {/* WEEK BOOK (Disables when day is done; red bookmark moves onto Week Book text & shows "Wait for Tomorrow") */}
+                <button
+                  key={`${weather}-${weekBookLocked}`}
+                  type="button"
+                  onClick={() => {
+                    audioEngine.unlock();
+                    if (weekBookLocked) {
+                      audioEngine.playReject();
+                      onLockedWeekBookTap();
+                    } else {
+                      onStartGame('weekbook');
+                    }
+                  }}
+                  aria-label={weekBookLocked ? 'Week Book completed for today. Wait for Tomorrow.' : 'Play Week Book'}
+                  aria-disabled={weekBookLocked}
+                  className={`bauhaus-btn relative h-full min-h-0 flex items-stretch text-left cursor-pointer ${
+                    weekBookLocked ? 'opacity-75' : ''
+                  }`}
+                  style={{
+                    backgroundColor: weekBookLocked
+                      ? palette.paper
+                      : weather === 'snow'
+                        ? '#FFFFFF'
+                        : palette.card,
+                    color: palette.ink,
+                    borderColor: palette.ink,
+                  }}
+                >
+                  {/* Hardcover Left Book Spine */}
+                  <span
+                    aria-hidden="true"
+                    className="w-3 sm:w-3.5 shrink-0 border-r-[2.5px] flex flex-col items-center justify-evenly py-0.5 transition-colors duration-200"
+                    style={{
+                      borderColor: palette.ink,
+                      backgroundColor: weekBookLocked
+                        ? palette.ink
+                        : weather === 'rain'
+                          ? palette.blue
+                          : weather === 'snow'
+                            ? palette.paper
+                            : weather === 'wind'
+                              ? palette.red
+                              : palette.yellow,
+                    }}
+                  >
+                    <span
+                      className="w-1.5 h-[1.5px]"
+                      style={{ backgroundColor: weekBookLocked ? palette.paper : palette.ink }}
+                    />
+                    <span
+                      className="w-1.5 h-[1.5px]"
+                      style={{ backgroundColor: weekBookLocked ? palette.paper : palette.ink }}
+                    />
+                  </span>
+
+                  {/* Book Cover Face + Bottom Pages Edge */}
+                  <span className="flex-1 flex flex-col justify-between min-w-0">
+                    <span className="flex-1 px-1 flex flex-col items-center justify-center leading-none">
+                      <span className="flex items-center justify-center gap-1">
+                        {/* When disabled/locked for today, red bookmark icon moves directly onto Week Book text */}
+                        {weekBookLocked && (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 10 12"
+                            className="w-2.5 h-3 shrink-0"
+                          >
+                            <polygon
+                              points="1,0 9,0 9,11 5,8 1,11"
+                              fill={palette.red}
+                              stroke={palette.ink}
+                              strokeWidth="1.5"
+                            />
+                          </svg>
+                        )}
+                        <span
+                          className="font-display font-black text-[10px] sm:text-[11px] leading-none tracking-tight uppercase whitespace-nowrap"
+                          style={{
+                            textShadow:
+                              weather === 'sun' && !weekBookLocked
+                                ? `1px 1px 0px ${palette.yellow}`
+                                : '1px 1px 0px rgba(24, 24, 27, 0.14)',
+                          }}
+                        >
+                          Week Book
+                        </span>
+                      </span>
+                      {!weekBookLocked && (
+                        <span className="text-[8.5px] font-mono-num font-bold opacity-75 mt-0.5 whitespace-nowrap">
+                          D{currentBookDay.dayNumber} · {currentBookDay.words.length}/{WEEK_BOOK_DAILY_GOAL}
+                        </span>
+                      )}
+                    </span>
+                    {/* Subtle Stacked Book Pages Edge */}
+                    <span
+                      aria-hidden="true"
+                      className="w-full h-[4px] border-t-[1.5px] block"
+                      style={{
+                        borderColor: palette.ink,
+                        backgroundColor: palette.paper,
+                      }}
+                    />
+                  </span>
+
+                  {/* Behind bottom-right corner red bookmark (only shown while active/playable) */}
+                  {!weekBookLocked && (
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 10 12"
+                      className="pointer-events-none absolute -bottom-[9px] right-2 w-2.5 h-3 overflow-visible transition-transform duration-300"
+                      style={{
+                        transformOrigin: '50% 0%',
+                        transform: weather === 'wind' ? 'rotate(-20deg)' : 'rotate(0deg)',
+                      }}
+                    >
+                      <polygon
+                        points="1,0 9,0 9,10 5,7 1,10"
+                        fill={weather === 'wind' ? palette.yellow : palette.red}
+                        stroke={palette.ink}
+                        strokeWidth="1.6"
+                      />
+                    </svg>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* SETTINGS (Full-width bar beneath game modes) */}
@@ -347,7 +553,7 @@ export function LobbyScreen({
               audioEngine.playUiClick();
               onOpenModal('settings');
             }}
-            className="bauhaus-btn w-full h-12 px-4 flex items-center justify-between cursor-pointer"
+            className="bauhaus-btn w-full h-11 sm:h-12 px-4 flex items-center justify-between cursor-pointer"
             style={{
               backgroundColor: palette.card,
               color: palette.ink,

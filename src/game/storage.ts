@@ -99,7 +99,11 @@ export function recordRoundStats(
       : params.mode === 'classic'
         ? current.highScore
         : Infinity;
-  const isNewBest = params.mode !== 'zen' && params.score > prevBest && params.score > 0;
+  const isNewBest =
+    params.mode !== 'zen' &&
+    params.mode !== 'weekbook' &&
+    params.score > prevBest &&
+    params.score > 0;
 
   let longestWord = current.longestWord;
   for (const w of params.wordsFound) {

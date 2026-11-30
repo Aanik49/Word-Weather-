@@ -147,7 +147,7 @@ export function BauhausEmblem({ weather, palette, onCycle }: BauhausEmblemProps)
       onClick={onCycle}
       title="Tap emblem to preview weather"
       aria-label={`Weather emblem showing ${weather}. Tap to cycle weather.`}
-      className="bauhaus-press group relative w-52 h-52 sm:w-64 sm:h-64 flex items-center justify-center cursor-pointer focus-visible:outline-none"
+      className="bauhaus-press group relative w-[min(48vw,25dvh)] h-[min(48vw,25dvh)] min-w-[144px] min-h-[144px] max-w-[232px] max-h-[232px] flex items-center justify-center cursor-pointer focus-visible:outline-none"
     >
       <svg className="w-full h-full overflow-visible" viewBox="0 0 260 240">
         {/* Core Black Bauhaus Circle */}

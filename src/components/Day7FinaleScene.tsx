@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Download, RotateCcw } from 'lucide-react';
+import { Check, Download, RotateCcw, Share2 } from 'lucide-react';
 import { audioEngine } from '../game/audioEngine';
-import { downloadAnimatedWeekBook } from '../game/weekBookExport';
+import {
+  canShareExportedBook,
+  formatExportSize,
+  generateAnimatedWeekBook,
+  shareExportedWeekBook,
+  triggerExportDownload,
+  type ExportedWeekBook,
+} from '../game/weekBookExport';
 import {
   evaluateBookTimeline,
   getBookTotalDuration,
@@ -22,7 +29,7 @@ interface Day7FinaleSceneProps {
  * 1. Closed keepsake book opens its hardcover smoothly (1.45s)
  * 2. Unhurried page-by-page physical turns (1.95s reading hold + 1.25s curved double-sided paper turn)
  *    across Day 1 -> Day 7 showing all user-collected words with dynamic spine shading & stack thickness
- * 3. Smooth hardcover close (1.50s) -> reveals Save Book (downloads animated keepsake) & Later buttons
+ * 3. Smooth hardcover close (1.50s) -> reveals Save Book (universal H.264 MP4 export & mobile share/save) & Later buttons
  *    with top-right Skip option throughout.
  */
 export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7FinaleSceneProps) {
@@ -35,9 +42,16 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
   const [activeDayNum, setActiveDayNum] = useState(1);
   const [downloading, setDownloading] = useState(false);
   const [downloadPct, setDownloadPct] = useState(0);
-  const [downloaded, setDownloaded] = useState(false);
+  const [exportedBook, setExportedBook] = useState<ExportedWeekBook | null>(null);
 
   const skippedRef = useRef(false);
+
+  // Clean up generated video blob URL on unmount or regeneration
+  useEffect(() => {
+    return () => {
+      if (exportedBook) URL.revokeObjectURL(exportedBook.url);
+    };
+  }, [exportedBook]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -143,11 +157,20 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
     audioEngine.playUiClick();
     setDownloading(true);
     setDownloadPct(5);
-    await downloadAnimatedWeekBook(archive, (pct) => setDownloadPct(pct));
+    const result = await generateAnimatedWeekBook(archive, (pct) => setDownloadPct(pct));
+    setExportedBook(result);
+    triggerExportDownload(result);
     setDownloading(false);
-    setDownloaded(true);
     audioEngine.playWordVictory(5, true);
   };
+
+  const handleShareVideo = async () => {
+    if (!exportedBook) return;
+    audioEngine.playUiClick();
+    await shareExportedWeekBook(exportedBook);
+  };
+
+  const canShareReadyBook = Boolean(exportedBook && canShareExportedBook(exportedBook));
 
   return (
     <section
@@ -242,7 +265,11 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
             }}
           >
             <div className="flex items-center justify-between gap-2 text-xs font-bold">
-              <span>Save animated 7-day Week Book to your device?</span>
+              <span>
+                {exportedBook
+                  ? `${exportedBook.formatLabel} Video Ready (${formatExportSize(exportedBook.blob.size)})`
+                  : 'Save animated 7-day Week Book (MP4)?'}
+              </span>
               <span className="font-mono-num opacity-75 shrink-0">
                 {days.reduce((s, d) => s + d.words.length, 0)} words
               </span>
@@ -251,7 +278,7 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
             {downloading && (
               <div className="space-y-1">
                 <div className="flex justify-between text-[11px] font-bold">
-                  <span>Creating Animated Week Book…</span>
+                  <span>Encoding MP4 Video…</span>
                   <span className="font-mono-num">{downloadPct}%</span>
                 </div>
                 <div
@@ -266,40 +293,74 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={downloading}
-                onClick={handleSaveToDevice}
-                className="bauhaus-btn h-11 px-3 flex items-center justify-center gap-1.5 font-display font-black text-xs sm:text-sm uppercase tracking-wider cursor-pointer disabled:opacity-60"
-                style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
-              >
-                {downloaded ? (
-                  <>
-                    <Check className="w-4 h-4" strokeWidth={3} />
-                    <span>Saved</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4" strokeWidth={2.6} />
-                    <span>{downloading ? 'Saving…' : 'Save Book'}</span>
-                  </>
-                )}
-              </button>
+            {!exportedBook ? (
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  disabled={downloading}
+                  onClick={handleSaveToDevice}
+                  className="bauhaus-btn h-11 px-3 flex items-center justify-center gap-1.5 font-display font-black text-xs sm:text-sm uppercase tracking-wider cursor-pointer disabled:opacity-60"
+                  style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
+                >
+                  <Download className="w-4 h-4" strokeWidth={2.6} />
+                  <span>{downloading ? 'Creating…' : 'Save Book'}</span>
+                </button>
 
-              <button
-                type="button"
-                disabled={downloading}
-                onClick={() => {
-                  audioEngine.playUiClick();
-                  onCloseToLobby(!downloaded);
-                }}
-                className="bauhaus-btn h-11 px-3 font-display font-black text-xs sm:text-sm uppercase tracking-wider cursor-pointer disabled:opacity-60"
-                style={{ backgroundColor: palette.yellow, color: palette.ink }}
-              >
-                {downloaded ? 'Lobby' : 'Later'}
-              </button>
-            </div>
+                <button
+                  type="button"
+                  disabled={downloading}
+                  onClick={() => {
+                    audioEngine.playUiClick();
+                    onCloseToLobby(true);
+                  }}
+                  className="bauhaus-btn h-11 px-3 font-display font-black text-xs sm:text-sm uppercase tracking-wider cursor-pointer disabled:opacity-60"
+                  style={{ backgroundColor: palette.yellow, color: palette.ink }}
+                >
+                  Later
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className={`grid gap-2.5 ${canShareReadyBook ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  {/* Synchronous anchor tap ensures iOS/Android mobile browsers never block the MP4 download */}
+                  <a
+                    href={exportedBook.url}
+                    download={exportedBook.filename}
+                    onClick={() => audioEngine.playUiClick()}
+                    className="bauhaus-btn h-11 px-3 flex items-center justify-center gap-1.5 font-display font-black text-xs sm:text-sm uppercase tracking-wider cursor-pointer no-underline"
+                    style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
+                  >
+                    <Download className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                    <span>Download {exportedBook.formatLabel}</span>
+                  </a>
+
+                  {canShareReadyBook && (
+                    <button
+                      type="button"
+                      onClick={handleShareVideo}
+                      className="bauhaus-btn h-11 px-3 flex items-center justify-center gap-1.5 font-display font-black text-xs sm:text-sm uppercase tracking-wider cursor-pointer"
+                      style={{ backgroundColor: palette.blue, color: '#F4F1DE' }}
+                    >
+                      <Share2 className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                      <span>Save / Share</span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playUiClick();
+                    onCloseToLobby(false);
+                  }}
+                  className="bauhaus-btn w-full h-10 px-3 flex items-center justify-center gap-1.5 font-display font-black text-xs uppercase tracking-wider cursor-pointer"
+                  style={{ backgroundColor: palette.yellow, color: palette.ink }}
+                >
+                  <Check className="w-4 h-4" strokeWidth={3} />
+                  <span>Done · Back to Lobby</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </footer>

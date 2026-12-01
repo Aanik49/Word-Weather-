@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Download, Lock, Play, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Download, Lock, Play, Share2, X } from 'lucide-react';
 import { audioEngine } from '../game/audioEngine';
 import {
   getPaletteUnlockProgress,
@@ -9,7 +9,14 @@ import {
   WEATHER_ORDER,
 } from '../game/palettes';
 import { getArchiveDaysRemaining } from '../game/weekBook';
-import { downloadAnimatedWeekBook } from '../game/weekBookExport';
+import {
+  canShareExportedBook,
+  formatExportSize,
+  generateAnimatedWeekBook,
+  shareExportedWeekBook,
+  triggerExportDownload,
+  type ExportedWeekBook,
+} from '../game/weekBookExport';
 import type {
   BauhausPalette,
   GameSettings,
@@ -49,20 +56,38 @@ export function BauhausModal({
 }: BauhausModalProps) {
   const [downloadingBook, setDownloadingBook] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
+  const [exportedBook, setExportedBook] = useState<ExportedWeekBook | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exportedBook) URL.revokeObjectURL(exportedBook.url);
+    };
+  }, [exportedBook]);
 
   if (!modal) return null;
 
   const archiveDaysLeft = getArchiveDaysRemaining(savedWeekBookArchive);
   const hasDownloadableBook = Boolean(savedWeekBookArchive && archiveDaysLeft > 0);
+  const canShareReadyBook = Boolean(exportedBook && canShareExportedBook(exportedBook));
 
   const handleDownloadSavedBook = async () => {
     if (!savedWeekBookArchive || downloadingBook) return;
     audioEngine.playUiClick();
     setDownloadingBook(true);
     setDownloadProgress(5);
-    await downloadAnimatedWeekBook(savedWeekBookArchive, (pct) => setDownloadProgress(pct));
+    const result = await generateAnimatedWeekBook(savedWeekBookArchive, (pct) =>
+      setDownloadProgress(pct),
+    );
+    setExportedBook(result);
+    triggerExportDownload(result);
     setDownloadingBook(false);
     audioEngine.playWordVictory(5, true);
+  };
+
+  const handleShareSavedBook = async () => {
+    if (!exportedBook) return;
+    audioEngine.playUiClick();
+    await shareExportedWeekBook(exportedBook);
   };
 
   const heading =
@@ -399,7 +424,7 @@ export function BauhausModal({
                     {downloadingBook && (
                       <div className="space-y-1">
                         <div className="flex justify-between text-[11px] font-bold">
-                          <span>Rendering animation…</span>
+                          <span>Encoding MP4 video…</span>
                           <span className="font-mono-num">{downloadProgress}%</span>
                         </div>
                         <div
@@ -413,6 +438,47 @@ export function BauhausModal({
                         </div>
                       </div>
                     )}
+
+                    {exportedBook && !downloadingBook && (
+                      <div
+                        className="border-[2px] p-2 space-y-2"
+                        style={{ borderColor: palette.ink, backgroundColor: palette.paper }}
+                      >
+                        <div className="flex items-center justify-between text-[11px] font-bold">
+                          <span className="flex items-center gap-1">
+                            <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                            <span>{exportedBook.formatLabel} Ready</span>
+                          </span>
+                          <span className="font-mono-num opacity-75">
+                            {formatExportSize(exportedBook.blob.size)}
+                          </span>
+                        </div>
+                        <div className={`grid gap-2 ${canShareReadyBook ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                          <a
+                            href={exportedBook.url}
+                            download={exportedBook.filename}
+                            onClick={() => audioEngine.playUiClick()}
+                            className="bauhaus-btn h-9 px-2.5 flex items-center justify-center gap-1.5 font-display font-black text-[11px] uppercase cursor-pointer no-underline"
+                            style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
+                          >
+                            <Download className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />
+                            <span>Download {exportedBook.formatLabel}</span>
+                          </a>
+                          {canShareReadyBook && (
+                            <button
+                              type="button"
+                              onClick={handleShareSavedBook}
+                              className="bauhaus-btn h-9 px-2.5 flex items-center justify-center gap-1.5 font-display font-black text-[11px] uppercase cursor-pointer"
+                              style={{ backgroundColor: palette.blue, color: '#F4F1DE' }}
+                            >
+                              <Share2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />
+                              <span>Save / Share</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
@@ -422,7 +488,7 @@ export function BauhausModal({
                         style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
                       >
                         <Download className="w-4 h-4 shrink-0" strokeWidth={2.6} />
-                        <span>{downloadingBook ? 'Saving…' : 'Download'}</span>
+                        <span>{downloadingBook ? 'Encoding…' : exportedBook ? 'Re-Export' : 'Download'}</span>
                       </button>
                       <button
                         type="button"

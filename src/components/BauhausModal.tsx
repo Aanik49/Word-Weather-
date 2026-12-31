@@ -572,6 +572,10 @@ export function BauhausModal({
               >
                 Privacy Policy
               </a>
+
+              <div className="text-center text-xs font-semibold font-mono-num opacity-75">
+                Version {import.meta.env.VITE_APP_VERSION}
+              </div>
             </>
           )}
 

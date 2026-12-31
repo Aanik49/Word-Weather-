@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { appVersion } from './app-version.mjs';
 
 const androidRoot = path.resolve(process.cwd(), 'android');
 const resDir = path.join(androidRoot, 'app', 'src', 'main', 'res');
@@ -183,19 +184,12 @@ fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher.xml'), adaptiveIconXml, 'utf8
 fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher_round.xml'), adaptiveIconXml, 'utf8');
 
 // 4. App version comes from package.json; Play Store refuses an upload whose versionCode was used before
-const { version } = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8'));
-const versionParts = /^(\d+)\.(\d{1,2})\.(\d{1,2})$/.exec(version);
-if (!versionParts) {
-  console.error(`package.json version "${version}" must look like 1.2.3, with the last two numbers below 100.`);
-  process.exit(1);
-}
-const [major, minor, patch] = versionParts.slice(1).map(Number);
 const gradlePath = path.join(androidRoot, 'app', 'build.gradle');
 const gradle = fs.readFileSync(gradlePath, 'utf8');
 const versionedGradle = gradle
-  .replace(/versionCode \d+/, `versionCode ${major * 10000 + minor * 100 + patch}`)
-  .replace(/versionName "[^"]*"/, `versionName "${version}"`);
-if (!versionedGradle.includes(`versionName "${version}"`) || !/versionCode \d+/.test(versionedGradle)) {
+  .replace(/versionCode \d+/, `versionCode ${appVersion.code}`)
+  .replace(/versionName "[^"]*"/, `versionName "${appVersion.name}"`);
+if (!versionedGradle.includes(`versionName "${appVersion.name}"`) || !/versionCode \d+/.test(versionedGradle)) {
   console.error('Could not set the app version in android/app/build.gradle.');
   process.exit(1);
 }

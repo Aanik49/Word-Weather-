@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
+import { toAppVersion } from '../scripts/app-version.mjs';
 import { DAILY_WEATHER_WORDS, isValidEnglishWord } from '../src/game/dictionary';
 import { PALETTES } from '../src/game/palettes';
 import { WordWeatherEngine } from '../src/game/physicsEngine';
@@ -273,6 +274,14 @@ test('a WebView error stack becomes Crashlytics frames', () => {
     { functionName: 'anonymous', fileName: 'https://localhost/assets/index-abc.js', lineNumber: 7 },
   ]);
   assert.deepEqual(parseStack(''), []);
+});
+
+test('each release gets a higher version code and a 1.001 style name', () => {
+  assert.deepEqual(toAppVersion('1.0.1'), { name: '1.001', code: 1 });
+  assert.deepEqual(toAppVersion('1.0.2'), { name: '1.002', code: 2 });
+  assert.deepEqual(toAppVersion('1.0.999'), { name: '1.999', code: 999 });
+  assert.deepEqual(toAppVersion('2.0.0'), { name: '2.000', code: 1000 });
+  for (const bad of ['1.0.0', '1.1.0', '1.0.1000', '1.001']) assert.throws(() => toAppVersion(bad));
 });
 
 test('letter tiles do not cover each other outside snow', () => {

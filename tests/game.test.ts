@@ -4,7 +4,7 @@ import { mock, test } from 'node:test';
 import { DAILY_WEATHER_WORDS, isValidEnglishWord } from '../src/game/dictionary';
 import { PALETTES } from '../src/game/palettes';
 import { WordWeatherEngine } from '../src/game/physicsEngine';
-import { DEFAULT_SETTINGS, DEFAULT_STATS, recordRoundStats } from '../src/game/storage';
+import { DEFAULT_SETTINGS, DEFAULT_STATS, loadStats, recordRoundStats } from '../src/game/storage';
 import type { AlignedWordCandidate, GameMode, GameSettings, LetterTile, WeekBookState } from '../src/game/types';
 import {
   attachPendingWeekBookPage,
@@ -242,6 +242,22 @@ test('the single book saved by older versions moves onto the shelf', () => {
   });
   assert.deepEqual(state.savedArchives, [book]);
   assert.ok(!('savedArchive' in state));
+});
+
+test('a saved theme that no longer exists falls back to Classic 1923 and keeps the scores', () => {
+  const saved = {
+    ...DEFAULT_STATS,
+    highScore: 900,
+    totalWords: 20,
+    equippedPalette: 'dessauNight',
+    unlockedPalettes: ['classic1923', 'dessauNight', 'weimarTeal', 'primaryRed'],
+  };
+  const read = mock.method(localStorage, 'getItem', () => JSON.stringify(saved));
+  const stats = loadStats();
+  read.mock.restore();
+  assert.equal(stats.equippedPalette, 'classic1923');
+  assert.deepEqual(stats.unlockedPalettes, ['classic1923', 'weimarTeal']);
+  assert.equal(stats.highScore, 900);
 });
 
 test('letter tiles do not cover each other outside snow', () => {

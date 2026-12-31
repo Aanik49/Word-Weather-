@@ -27,6 +27,8 @@ import type {
 } from '../game/types';
 import { WeatherGlyph } from './GameIcon';
 
+const PRIVACY_POLICY_URL = 'https://mindmazegames.netlify.app/privacy-policy';
+
 interface BauhausModalProps {
   modal: ModalType;
   palette: BauhausPalette;
@@ -559,6 +561,17 @@ export function BauhausModal({
                   </div>
                 )}
               </div>
+
+              <a
+                href={PRIVACY_POLICY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => audioEngine.playUiClick()}
+                className="bauhaus-btn w-full h-10 px-3 flex items-center justify-center font-display font-black text-xs uppercase cursor-pointer no-underline"
+                style={{ backgroundColor: palette.paper, color: palette.ink }}
+              >
+                Privacy Policy
+              </a>
             </>
           )}
 

@@ -12,22 +12,6 @@ export const PALETTES: Record<PaletteId, BauhausPalette> = {
     blue: '#2B5B84',
     yellow: '#F4B942',
   },
-  dessauNight: {
-    id: 'dessauNight',
-    name: 'Dessau Night',
-    desc: 'Architectural cool slate paper with crisp electric Bauhaus primaries.',
-    paper: '#E6E9EF',
-    card: '#F3F5F9',
-    ink: '#111827',
-    red: '#DC2626',
-    blue: '#1D4ED8',
-    yellow: '#F59E0B',
-    unlockRule: {
-      requiredWords: 5,
-      requiredScore: 500,
-      requirementText: 'Craft 5 words or score 500 pts',
-    },
-  },
   weimarTeal: {
     id: 'weimarTeal',
     name: 'Weimar Teal',
@@ -44,30 +28,11 @@ export const PALETTES: Record<PaletteId, BauhausPalette> = {
       requirementText: 'Craft 15 words or score 1,500 pts',
     },
   },
-  primaryRed: {
-    id: 'primaryRed',
-    name: 'Primary Crimson',
-    desc: 'Warm exhibition parchment with deep crimson, Prussian blue, and ochre.',
-    paper: '#F7EFE2',
-    card: '#FDF8F0',
-    ink: '#1C1917',
-    red: '#BE123C',
-    blue: '#1E40AF',
-    yellow: '#EAB308',
-    unlockRule: {
-      requiredWords: 30,
-      requiredScore: 3000,
-      allowDailyComplete: true,
-      requirementText: 'Craft 30 words, score 3,000 pts, or complete Daily',
-    },
-  },
 };
 
 export const PALETTE_ORDER: PaletteId[] = [
   'classic1923',
-  'dessauNight',
   'weimarTeal',
-  'primaryRed',
 ];
 
 export function isPaletteUnlocked(paletteId: PaletteId, stats: PlayerStats): boolean {
@@ -80,7 +45,6 @@ export function isPaletteUnlocked(paletteId: PaletteId, stats: PlayerStats): boo
   const bestScore = Math.max(stats.highScore, stats.dailyBestScore);
   if (stats.totalWords >= rule.requiredWords) return true;
   if (bestScore >= rule.requiredScore) return true;
-  if (rule.allowDailyComplete && stats.dailyStreak > 0) return true;
   return false;
 }
 

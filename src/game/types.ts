@@ -6,14 +6,13 @@ export type GameMode = 'classic' | 'daily' | 'zen' | 'weekbook';
 
 export type WeatherType = 'rain' | 'snow' | 'wind' | 'sun';
 
-export type PaletteId = 'classic1923' | 'dessauNight' | 'primaryRed' | 'weimarTeal';
+export type PaletteId = 'classic1923' | 'weimarTeal';
 
 export type ModalType = 'settings' | 'profile' | 'store' | 'guide' | null;
 
 export interface PaletteUnlockRule {
   requiredWords: number;
   requiredScore: number;
-  allowDailyComplete?: boolean;
   requirementText: string;
 }
 

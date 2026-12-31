@@ -222,7 +222,7 @@ export function LobbyScreen({
             onTestDay7();
           }}
           title="Test Day 7 Book Finale & Save Book"
-          className="bauhaus-btn absolute right-3 sm:right-4 z-30 h-7 px-2 font-mono-num font-black text-[10px] uppercase tracking-wider cursor-pointer"
+          className="bauhaus-btn absolute right-3 sm:right-4 z-30 h-7 px-2 font-mono-num font-black text-[11px] uppercase tracking-wider cursor-pointer"
           style={{
             top: 'max(0.65rem, var(--safe-top))',
             backgroundColor: palette.yellow,
@@ -300,7 +300,7 @@ export function LobbyScreen({
         <div className="w-full flex flex-col items-center gap-2.5 sm:gap-3 shrink-0 mb-1 sm:mb-2">
           {/* Weather Select 4-Column Boxed Strip */}
           <div className="w-full flex flex-col items-center">
-            <div className="text-[10px] sm:text-[11px] font-display font-extrabold tracking-widest uppercase mb-1">
+            <div className="text-[11px] font-display font-extrabold tracking-widest uppercase mb-1">
               Weather Select
             </div>
             <div
@@ -330,7 +330,7 @@ export function LobbyScreen({
                     }}
                   >
                     <WeatherGlyph weather={w} className="w-5 h-5 sm:w-6 sm:h-6" />
-                    <span className="text-[10px] font-display font-extrabold tracking-wider uppercase whitespace-nowrap">
+                    <span className="text-[11px] font-display font-extrabold tracking-wider uppercase whitespace-nowrap">
                       {WEATHER_META[w].label}
                     </span>
                   </button>
@@ -361,7 +361,7 @@ export function LobbyScreen({
               >
                 Play
               </span>
-              <span className="text-[10px] font-bold tracking-wide opacity-95 mt-0.5">
+              <span className="text-[11px] font-bold tracking-wide opacity-95 mt-0.5">
                 {stats.highScore > 0 ? `Best · ${stats.highScore}` : 'Classic'}
               </span>
             </button>
@@ -388,7 +388,7 @@ export function LobbyScreen({
                 >
                   Zen Mode
                 </span>
-                <span className="text-[10px] font-bold opacity-85 whitespace-nowrap">
+                <span className="text-[11px] font-bold opacity-85 whitespace-nowrap">
                   Untimed · Calm
                 </span>
               </button>
@@ -410,12 +410,12 @@ export function LobbyScreen({
                   }}
                 >
                   <span
-                    className="font-display font-black text-[10px] sm:text-[11px] leading-none tracking-tight uppercase whitespace-nowrap"
+                    className="font-display font-black text-[11px] max-[359px]:text-[10px] leading-none tracking-tight uppercase whitespace-nowrap"
                     style={{ textShadow: `1.5px 1.5px 0px ${palette.ink}` }}
                   >
                     Daily Challenge
                   </span>
-                  <span className="text-[9px] font-bold opacity-90 mt-0.5 truncate max-w-full">
+                  <span className="text-[11px] font-bold opacity-90 mt-0.5 truncate max-w-full">
                     90s · {dailyTarget}
                   </span>
                 </button>
@@ -495,7 +495,7 @@ export function LobbyScreen({
                           </svg>
                         )}
                         <span
-                          className="font-display font-black text-[10px] sm:text-[11px] leading-none tracking-tight uppercase whitespace-nowrap"
+                          className="font-display font-black text-[11px] max-[359px]:text-[10px] leading-none tracking-tight uppercase whitespace-nowrap"
                           style={{
                             textShadow:
                               weather === 'sun' && !weekBookLocked
@@ -507,7 +507,7 @@ export function LobbyScreen({
                         </span>
                       </span>
                       {!weekBookLocked && (
-                        <span className="text-[8.5px] font-mono-num font-bold opacity-75 mt-0.5 whitespace-nowrap">
+                        <span className="text-[11px] font-mono-num font-bold opacity-75 mt-0.5 whitespace-nowrap">
                           D{currentBookDay.dayNumber} · {currentBookDay.words.length}/{WEEK_BOOK_DAILY_GOAL}
                         </span>
                       )}

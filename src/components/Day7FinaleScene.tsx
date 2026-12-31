@@ -232,7 +232,7 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
       <footer className="w-full max-w-md mx-auto shrink-0 space-y-2.5">
         {!finished ? (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-mono-num font-bold opacity-70 uppercase">
+            <div className="flex items-center justify-between text-[11px] font-mono-num font-bold opacity-70 uppercase">
               <span>{archive.weekStartDate}</span>
               <span>Page 0{activeDayNum} / 0{days.length || 7}</span>
               <span>{archive.weekEndDate}</span>

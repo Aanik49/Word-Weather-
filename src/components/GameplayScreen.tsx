@@ -348,21 +348,21 @@ export function GameplayScreen({
             style={{ borderColor: palette.ink, backgroundColor: palette.paper }}
           >
             <div className="px-2.5 sm:px-4 py-0.5 border-r-[3px] text-center" style={{ borderColor: palette.ink }}>
-              <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider">Score</div>
+              <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">Score</div>
               <div className="font-mono-num font-bold text-sm sm:text-base leading-tight">
                 {hud.score.toLocaleString()}
               </div>
             </div>
 
             <div className="px-2.5 sm:px-4 py-0.5 border-r-[3px] text-center" style={{ borderColor: palette.ink }}>
-              <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider">Words</div>
+              <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">Words</div>
               <div className="font-mono-num font-bold text-sm sm:text-base leading-tight">
                 {mode === 'weekbook' ? hud.weekBookCollectedCount : hud.wordsCount}
               </div>
             </div>
 
             <div className="px-2.5 sm:px-4 py-0.5 text-center min-w-[54px]">
-              <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider">
+              <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">
                 {mode === 'daily' ? 'Time' : mode === 'zen' ? 'Pace' : mode === 'weekbook' ? `Day ${hud.weekBookDay}` : 'Goal'}
               </div>
               <div
@@ -426,10 +426,10 @@ export function GameplayScreen({
           aria-label="Word Weather sky playfield"
         />
 
-        {/* Non-blocking Toast Banner */}
-        <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 max-w-[92%]">
+        {/* Non-blocking Toast Banner: hangs from the header, above the clouds (see buildClouds) */}
+        <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 z-20 max-w-[92%]">
           <div
-            className={`border-[3px] px-3 py-1 text-[11px] sm:text-xs font-display font-extrabold tracking-wide transition-opacity duration-200 whitespace-nowrap truncate ${
+            className={`border-[3px] border-t-0 px-3 py-1 text-[11px] sm:text-xs font-display font-extrabold tracking-wide transition-opacity duration-200 whitespace-nowrap truncate ${
               toastVisible ? 'opacity-100' : 'opacity-0'
             }`}
             style={{
@@ -477,7 +477,7 @@ export function GameplayScreen({
                     >
                       <span className="leading-none">{tile.char}</span>
                       <span
-                        className="absolute top-0 left-0 px-[3px] py-[1px] text-[8px] font-mono-num font-bold leading-none"
+                        className="absolute top-0 left-0 px-[3px] py-[1px] text-[11px] font-mono-num font-bold leading-none"
                         style={{ backgroundColor: palette.ink, color: palette.paper }}
                       >
                         {idx + 1}
@@ -489,7 +489,7 @@ export function GameplayScreen({
                   <div
                     key={`slot-${idx}`}
                     aria-hidden="true"
-                    className="h-9 sm:h-10 border-[2px] border-dashed flex items-center justify-center text-[10px] font-mono-num opacity-25 min-w-0"
+                    className="h-9 sm:h-10 border-[2px] border-dashed flex items-center justify-center text-[11px] font-mono-num opacity-25 min-w-0"
                     style={{ borderColor: palette.ink }}
                   >
                     {idx + 1}
@@ -739,7 +739,7 @@ export function GameplayScreen({
                       }}
                     >
                       <div className="min-w-0">
-                        <div className="text-[10px] font-display font-black uppercase tracking-wider opacity-75">
+                        <div className="text-[11px] font-display font-black uppercase tracking-wider opacity-75">
                           Theme Unlocked
                         </div>
                         <div className="font-display font-black text-sm uppercase truncate">
@@ -756,7 +756,7 @@ export function GameplayScreen({
                             audioEngine.playWordVictory(3, false);
                             onSelectPalette(pid);
                           }}
-                          className="bauhaus-press ml-1 px-2.5 py-1 border-2 font-display font-black text-[10px] uppercase cursor-pointer whitespace-nowrap"
+                          className="bauhaus-press ml-1 px-2.5 py-1 border-2 font-display font-black text-[11px] uppercase cursor-pointer whitespace-nowrap"
                           style={{
                             borderColor: unlockedPal.ink,
                             backgroundColor: isEquipped ? unlockedPal.ink : unlockedPal.yellow,
@@ -854,19 +854,19 @@ export function GameplayScreen({
 
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div className="border-[3px] p-2.5" style={{ borderColor: palette.ink }}>
-                <div className="text-[10px] font-bold opacity-70 uppercase">Words</div>
+                <div className="text-[11px] font-bold opacity-70 uppercase">Words</div>
                 <div className="font-mono-num font-bold text-xl" style={{ color: palette.blue }}>
                   {summary.wordsFound.length}
                 </div>
               </div>
               <div className="border-[3px] p-2.5" style={{ borderColor: palette.ink }}>
-                <div className="text-[10px] font-bold opacity-70 uppercase">Best Word</div>
+                <div className="text-[11px] font-bold opacity-70 uppercase">Best Word</div>
                 <div className="font-display font-black text-base truncate mt-0.5" style={{ color: palette.red }}>
                   {summary.bestWord || '—'}
                 </div>
               </div>
               <div className="border-[3px] p-2.5" style={{ borderColor: palette.ink }}>
-                <div className="text-[10px] font-bold opacity-70 uppercase">Physics</div>
+                <div className="text-[11px] font-bold opacity-70 uppercase">Physics</div>
                 <div className="font-mono-num font-bold text-xl">{summary.physicsBonuses}×</div>
               </div>
             </div>
@@ -940,7 +940,7 @@ export function GameplayScreen({
                 style={{ borderColor: palette.ink }}
               >
                 <div className="min-w-0">
-                  <div className="text-[10px] font-mono-num font-bold uppercase tracking-widest opacity-70">
+                  <div className="text-[11px] font-mono-num font-bold uppercase tracking-widest opacity-70">
                     Word Weather · Page 0{completedBookPage.dayNumber}
                   </div>
                   <h2 className="font-display font-black text-lg sm:text-xl uppercase tracking-tight leading-tight mt-0.5">
@@ -964,7 +964,7 @@ export function GameplayScreen({
                     style={{ borderColor: palette.ink, backgroundColor: palette.paper }}
                   >
                     <span
-                      className="font-mono-num text-[10px] font-extrabold shrink-0"
+                      className="font-mono-num text-[11px] font-extrabold shrink-0"
                       style={{ color: palette.blue }}
                     >
                       {String(idx + 1).padStart(2, '0')}

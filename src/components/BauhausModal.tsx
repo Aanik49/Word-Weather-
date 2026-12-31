@@ -379,7 +379,7 @@ export function BauhausModal({
                             <span className="w-3.5 h-3.5 border-[1.5px] border-black" style={{ backgroundColor: item.blue }} />
                             <span className="w-3.5 h-3.5 border-[1.5px] border-black" style={{ backgroundColor: item.yellow }} />
                             <span
-                              className="ml-1 px-2 py-0.5 text-[10px] font-display font-black uppercase border-[1.5px] border-black whitespace-nowrap"
+                              className="ml-1 px-2 py-0.5 text-[11px] font-display font-black uppercase border-[1.5px] border-black whitespace-nowrap"
                               style={{
                                 backgroundColor: active ? item.ink : 'transparent',
                                 color: active ? item.paper : item.ink,
@@ -404,7 +404,7 @@ export function BauhausModal({
                                 }}
                               />
                             </div>
-                            <div className="text-[10px] font-mono-num font-bold opacity-75">
+                            <div className="text-[11px] font-mono-num font-bold opacity-75">
                               {progressText}
                             </div>
                           </div>
@@ -426,7 +426,7 @@ export function BauhausModal({
                   </div>
                   {selectedBook && (
                     <span
-                      className="px-2 py-0.5 border-[2px] font-mono-num font-bold text-[10px] shrink-0 whitespace-nowrap"
+                      className="px-2 py-0.5 border-[2px] font-mono-num font-bold text-[11px] shrink-0 whitespace-nowrap"
                       style={{ borderColor: palette.ink, backgroundColor: palette.yellow, color: palette.ink }}
                     >
                       {savedWeekBooks.length}

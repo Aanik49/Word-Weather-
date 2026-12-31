@@ -497,7 +497,7 @@ export class WordWeatherEngine {
     const count = 3;
     const step = this.width / (count + 0.45);
     const rx = this.width < 420 ? 44 : this.width < 640 ? 50 : 66;
-    const baseY = this.width < 640 ? 58 : 68;
+    const baseY = this.width < 640 ? 65 : 72; // leaves room for the message banner above
 
     this.clouds = [];
     for (let i = 0; i < count; i++) {
@@ -1381,7 +1381,7 @@ export class WordWeatherEngine {
       if (tile.pts > 1) {
         ctx.fillStyle = p.ink;
         ctx.globalAlpha = 0.65;
-        ctx.font = "700 9px 'JetBrains Mono', monospace";
+        ctx.font = "700 11px 'JetBrains Mono', monospace";
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
         ctx.fillText(String(tile.pts), half - 4, half - 3);
@@ -1396,7 +1396,7 @@ export class WordWeatherEngine {
         ctx.fillRect(-half, -half, 16, 16);
         ctx.strokeRect(-half, -half, 16, 16);
         ctx.fillStyle = '#F4F1DE';
-        ctx.font = "800 10px 'Outfit', sans-serif";
+        ctx.font = "800 11px 'Outfit', sans-serif";
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(selIdx + 1), -half + 8, -half + 8.5);
@@ -1511,7 +1511,7 @@ export class WordWeatherEngine {
       ctx.fillText(fp.text, fp.x, fp.subtext ? fp.y - 6 : fp.y + 1);
 
       if (fp.subtext) {
-        ctx.font = "800 9px 'Outfit', sans-serif";
+        ctx.font = "800 11px 'Outfit', sans-serif";
         ctx.fillText(fp.subtext, fp.x, fp.y + 10);
       }
       ctx.restore();

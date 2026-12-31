@@ -212,26 +212,28 @@ export function LobbyScreen({
       {/* Dynamic Weather-Reactive Bauhaus Poster Background */}
       <LobbyWeatherBackdrop weather={weather} palette={palette} />
 
-      {/* Small Top-Right Test Button for Day 7 Page-Turning Finale & Save Book */}
-      <button
-        type="button"
-        onClick={() => {
-          audioEngine.unlock();
-          audioEngine.playUiClick();
-          onTestDay7();
-        }}
-        title="Test Day 7 Book Finale & Save Book"
-        className="bauhaus-btn absolute right-3 sm:right-4 z-30 h-7 px-2 font-mono-num font-black text-[10px] uppercase tracking-wider cursor-pointer"
-        style={{
-          top: 'max(0.65rem, var(--safe-top))',
-          backgroundColor: palette.yellow,
-          color: palette.ink,
-          borderColor: palette.ink,
-          boxShadow: `2.5px 2.5px 0px ${palette.ink}`,
-        }}
-      >
-        Day 7
-      </button>
+      {/* Dev-only test button for the Day 7 finale: it puts a sample book on the shelf, so it must not ship */}
+      {import.meta.env.DEV && (
+        <button
+          type="button"
+          onClick={() => {
+            audioEngine.unlock();
+            audioEngine.playUiClick();
+            onTestDay7();
+          }}
+          title="Test Day 7 Book Finale & Save Book"
+          className="bauhaus-btn absolute right-3 sm:right-4 z-30 h-7 px-2 font-mono-num font-black text-[10px] uppercase tracking-wider cursor-pointer"
+          style={{
+            top: 'max(0.65rem, var(--safe-top))',
+            backgroundColor: palette.yellow,
+            color: palette.ink,
+            borderColor: palette.ink,
+            boxShadow: `2.5px 2.5px 0px ${palette.ink}`,
+          }}
+        >
+          Day 7
+        </button>
+      )}
 
       {/* Non-blocking Bauhaus Lobby Toast (e.g., "Wait for Tomorrow") */}
       {lobbyToast && (

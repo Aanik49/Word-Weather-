@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Download, RotateCcw, Share2 } from 'lucide-react';
 import { audioEngine } from '../game/audioEngine';
+import { isNativeApp } from '../game/native';
 import {
   canShareExportedBook,
   formatExportSize,
   generateAnimatedWeekBook,
+  saveExportedBook,
   shareExportedWeekBook,
-  triggerExportDownload,
   type ExportedWeekBook,
 } from '../game/weekBookExport';
 import {
@@ -43,6 +44,8 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
   const [downloading, setDownloading] = useState(false);
   const [downloadPct, setDownloadPct] = useState(0);
   const [exportedBook, setExportedBook] = useState<ExportedWeekBook | null>(null);
+
+  const [saveNote, setSaveNote] = useState<string | null>(null);
 
   const skippedRef = useRef(false);
 
@@ -159,7 +162,7 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
     setDownloadPct(5);
     const result = await generateAnimatedWeekBook(archive, (pct) => setDownloadPct(pct));
     setExportedBook(result);
-    triggerExportDownload(result);
+    setSaveNote(await saveExportedBook(result));
     setDownloading(false);
     audioEngine.playWordVictory(5, true);
   };
@@ -267,7 +270,7 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
             <div className="flex items-center justify-between gap-2 text-xs font-bold">
               <span>
                 {exportedBook
-                  ? `${exportedBook.formatLabel} Video Ready (${formatExportSize(exportedBook.blob.size)})`
+                  ? saveNote ?? `${exportedBook.formatLabel} Video Ready (${formatExportSize(exportedBook.blob.size)})`
                   : 'Save animated 7-day Week Book (MP4)?'}
               </span>
               <span className="font-mono-num opacity-75 shrink-0">
@@ -326,7 +329,12 @@ export function Day7FinaleScene({ palette, archive, onCloseToLobby }: Day7Finale
                   <a
                     href={exportedBook.url}
                     download={exportedBook.filename}
-                    onClick={() => audioEngine.playUiClick()}
+                    onClick={(e) => {
+                      audioEngine.playUiClick();
+                      if (!isNativeApp) return;
+                      e.preventDefault();
+                      void saveExportedBook(exportedBook).then(setSaveNote);
+                    }}
                     className="bauhaus-btn h-11 px-3 flex items-center justify-center gap-1.5 font-display font-black text-xs sm:text-sm uppercase tracking-wider cursor-pointer no-underline"
                     style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
                   >

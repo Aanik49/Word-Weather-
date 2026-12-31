@@ -1,3 +1,4 @@
+import { App as NativeApp } from '@capacitor/app';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BauhausModal } from './components/BauhausModal';
 import { Day7FinaleScene } from './components/Day7FinaleScene';
@@ -6,6 +7,7 @@ import { LobbyScreen } from './components/LobbyScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { WeekBookCeremonyScene } from './components/WeekBookCeremonyScene';
 import { audioEngine } from './game/audioEngine';
+import { isNativeApp } from './game/native';
 import { applyPaletteToDocument, PALETTES, WEATHER_ORDER } from './game/palettes';
 import {
   loadSettings,
@@ -78,14 +80,24 @@ export default function App() {
     };
   }, []);
 
-  // Re-normalize Week Book whenever entering Lobby (checks date rollover & 7-day archive expiry)
+  /** Moves the Week Book on to a new page if the calendar day changed */
+  const refreshWeekBook = useCallback((): WeekBookState => {
+    const normalized = normalizeWeekBookState(weekBookRef.current);
+    weekBookRef.current = normalized;
+    setWeekBookState(normalized);
+    return normalized;
+  }, []);
+
+  // Refresh on entering the Lobby, and on returning to an app left open in it overnight
   useEffect(() => {
-    if (screen === 'LOBBY') {
-      const normalized = normalizeWeekBookState(weekBookRef.current);
-      weekBookRef.current = normalized;
-      setWeekBookState(normalized);
-    }
-  }, [screen]);
+    if (screen !== 'LOBBY') return;
+    refreshWeekBook();
+    const onVisible = () => {
+      if (!document.hidden) refreshWeekBook();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [screen, refreshWeekBook]);
 
   // Apply Bauhaus palette tokens to document root
   useEffect(() => {
@@ -106,6 +118,8 @@ export default function App() {
     if (screen !== 'LOBBY' || activeModal !== null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
+        // A focused button handles its own Enter/Space
+        if (e.target instanceof Element && e.target.closest('button')) return;
         e.preventDefault();
         audioEngine.unlock();
         audioEngine.playMarimbaNote(659.25, 0.14);
@@ -188,7 +202,8 @@ export default function App() {
       const res = recordRoundStats(statsRef.current, {
         mode: rawSummary.mode,
         score: rawSummary.score,
-        wordsFound: rawSummary.wordsFound,
+        // Week Book words were already credited one by one in handleWeekBookWordFound
+        wordsFound: rawSummary.mode === 'weekbook' ? [] : rawSummary.wordsFound,
         bestCombo: rawSummary.bestCombo,
         physicsBonuses: rawSummary.physicsBonuses,
         dailyCompleted: rawSummary.mode === 'daily' && rawSummary.wordsFound.length > 0,
@@ -223,11 +238,9 @@ export default function App() {
     setStats(res.nextStats);
   }, []);
 
-  // Top hanging book clicked in Lobby
+  // Top hanging book clicked in Lobby, or "Attach Page" on a finished page
   const handleClickHangingBook = useCallback(() => {
-    const wb = normalizeWeekBookState(weekBookRef.current);
-    weekBookRef.current = wb;
-    setWeekBookState(wb);
+    const wb = refreshWeekBook();
 
     if (wb.pendingAttachDay !== null) {
       const pendingEntry = wb.days.find((d) => d.dayNumber === wb.pendingAttachDay) ?? getCurrentWeekBookDay(wb);
@@ -242,16 +255,17 @@ export default function App() {
     } else {
       showLobbyToast(`Day ${curr.dayNumber} · ${curr.words.length}/${WEEK_BOOK_DAILY_GOAL} words collected`);
     }
-  }, [showLobbyToast]);
+  }, [showLobbyToast, refreshWeekBook]);
 
   // Bottom Week Book button clicked while disabled/locked for today
   const handleLockedWeekBookTap = useCallback(() => {
-    if (weekBookRef.current.pendingAttachDay !== null) {
+    const wb = refreshWeekBook();
+    if (wb.pendingAttachDay !== null) {
       showLobbyToast('Tap the hanging book above to attach your page');
-    } else {
+    } else if (isWeekBookLockedForToday(wb)) {
       showLobbyToast('Wait for Tomorrow');
     }
-  }, [showLobbyToast]);
+  }, [showLobbyToast, refreshWeekBook]);
 
   // Hanging Book Attachment Ceremony finished (or skipped)
   const handleCeremonyComplete = useCallback(() => {
@@ -269,6 +283,27 @@ export default function App() {
     } else {
       setScreen('LOBBY');
     }
+  }, []);
+
+  // Android back button: step back one level inside the app, and leave it only from the lobby or splash
+  const handleBackRef = useRef<() => void>(() => {});
+  handleBackRef.current = () => {
+    if (activeModal !== null) {
+      setActiveModal(null);
+    } else if (screen === 'PLAYING') {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    } else if (screen === 'WEEKBOOK_CEREMONY' || screen === 'DAY7_FINALE') {
+      setScreen('LOBBY');
+    } else {
+      void NativeApp.minimizeApp();
+    }
+  };
+  useEffect(() => {
+    if (!isNativeApp) return;
+    const listener = NativeApp.addListener('backButton', () => handleBackRef.current());
+    return () => {
+      void listener.then((l) => l.remove());
+    };
   }, []);
 
   // Test trigger: jump straight into Day 7 page-turning book finale + Save Book
@@ -323,6 +358,7 @@ export default function App() {
           weekBookDay={currentBookDay.dayNumber}
           initialWeekBookWords={currentBookDay.words}
           onWeekBookWordFound={handleWeekBookWordFound}
+          onAttachWeekBookPage={handleClickHangingBook}
           onWeatherChange={setWeather}
           onExitToLobby={handleExitToLobby}
           onOpenSettings={() => setActiveModal('settings')}
@@ -348,7 +384,7 @@ export default function App() {
           onCloseToLobby={(savedToSettingsNotice) => {
             setScreen('LOBBY');
             if (savedToSettingsNotice) {
-              showLobbyToast('Saved in Settings · Week Book Download', 2800);
+              showLobbyToast('Saved in Settings · Week Books', 2800);
             }
           }}
         />
@@ -359,17 +395,15 @@ export default function App() {
         palette={palette}
         settings={settings}
         stats={stats}
-        savedWeekBookArchive={weekBookState.savedArchive}
+        savedWeekBooks={weekBookState.savedArchives}
         weekBookCurrentDay={weekBookState.currentDayNumber}
         onClose={() => setActiveModal(null)}
         onUpdateSettings={handleUpdateSettings}
         onSelectPalette={handleSelectPalette}
         onReplaySplash={() => setScreen('SPLASH')}
-        onReplayWeekBookFinale={() => {
-          if (weekBookState.savedArchive) {
-            setFinaleArchive(weekBookState.savedArchive);
-            setScreen('DAY7_FINALE');
-          }
+        onReplayWeekBookFinale={(archive) => {
+          setFinaleArchive(archive);
+          setScreen('DAY7_FINALE');
         }}
       />
     </div>

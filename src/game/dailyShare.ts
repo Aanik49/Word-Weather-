@@ -1,3 +1,5 @@
+import { Share } from '@capacitor/share';
+import { isNativeApp } from './native';
 import type { RoundSummaryData, WeatherType } from './types';
 
 const WEATHER_GLYPH_BLOCK: Record<WeatherType, string> = {
@@ -38,12 +40,11 @@ export async function shareOrCopyDailyResult(
   text: string,
   preferNativeShare = false,
 ): Promise<'shared' | 'copied' | 'failed'> {
-  if (preferNativeShare && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+  const canShare = isNativeApp || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+  if (preferNativeShare && canShare) {
+    const payload = { title: 'Word Weather · Daily Result', text };
     try {
-      await navigator.share({
-        title: 'Word Weather · Daily Result',
-        text,
-      });
+      await (isNativeApp ? Share.share(payload) : navigator.share(payload));
       return 'shared';
     } catch {
       // User canceled or share unsupported; fall back to clipboard copy

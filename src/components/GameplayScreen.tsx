@@ -699,7 +699,9 @@ export function GameplayScreen({
               <div>
                 <h2 className="font-display font-black text-xl uppercase tracking-wide">
                   {summary.mode === 'daily'
-                    ? 'Daily Complete'
+                    ? summary.dailyTargetFound
+                      ? 'Daily Complete'
+                      : 'Daily Over'
                     : summary.mode === 'zen'
                       ? 'Zen Session'
                       : 'Session Summary'}

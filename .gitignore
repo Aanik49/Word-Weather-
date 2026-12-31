@@ -8,3 +8,4 @@ coverage/
 !.env.example
 android/
 release-apk/
+google-services.json

@@ -5,6 +5,7 @@ import { DAILY_WEATHER_WORDS, isValidEnglishWord } from '../src/game/dictionary'
 import { PALETTES } from '../src/game/palettes';
 import { WordWeatherEngine } from '../src/game/physicsEngine';
 import { DEFAULT_SETTINGS, DEFAULT_STATS, loadStats, recordRoundStats } from '../src/game/storage';
+import { parseStack } from '../src/game/telemetry';
 import type { AlignedWordCandidate, GameMode, GameSettings, LetterTile, WeekBookState } from '../src/game/types';
 import {
   attachPendingWeekBookPage,
@@ -258,6 +259,20 @@ test('a saved theme that no longer exists falls back to Classic 1923 and keeps t
   assert.equal(stats.equippedPalette, 'classic1923');
   assert.deepEqual(stats.unlockedPalettes, ['classic1923', 'weimarTeal']);
   assert.equal(stats.highScore, 900);
+});
+
+test('a WebView error stack becomes Crashlytics frames', () => {
+  const stack = [
+    'TypeError: x is not a function',
+    '    at Engine.start (https://localhost/assets/index-abc.js:12:345)',
+    '    at https://localhost/assets/index-abc.js:7:8',
+    '    at new Promise (<anonymous>)',
+  ].join('\n');
+  assert.deepEqual(parseStack(stack), [
+    { functionName: 'Engine.start', fileName: 'https://localhost/assets/index-abc.js', lineNumber: 12 },
+    { functionName: 'anonymous', fileName: 'https://localhost/assets/index-abc.js', lineNumber: 7 },
+  ]);
+  assert.deepEqual(parseStack(''), []);
 });
 
 test('letter tiles do not cover each other outside snow', () => {

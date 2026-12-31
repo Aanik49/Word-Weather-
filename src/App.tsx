@@ -16,6 +16,7 @@ import {
   saveSettings,
   updateEquippedPalette,
 } from './game/storage';
+import { trackEvent } from './game/telemetry';
 import {
   attachPendingWeekBookPage,
   createTestDay7Archive,
@@ -192,6 +193,7 @@ export default function App() {
   }, []);
 
   const handleSelectPalette = useCallback((paletteId: PaletteId) => {
+    if (paletteId !== statsRef.current.equippedPalette) trackEvent('theme_selected', { theme: paletteId });
     const next = updateEquippedPalette(statsRef.current, paletteId);
     statsRef.current = next;
     setStats(next);
@@ -210,6 +212,14 @@ export default function App() {
       });
       statsRef.current = res.nextStats;
       setStats(res.nextStats);
+      trackEvent('round_end', {
+        mode: rawSummary.mode,
+        score: rawSummary.score,
+        words: rawSummary.wordsFound.length,
+        best_combo: rawSummary.bestCombo,
+        is_new_best: res.isNewBest ? 1 : 0,
+      });
+      for (const theme of res.newlyUnlockedPalettes) trackEvent('theme_unlocked', { theme });
       return {
         ...rawSummary,
         isNewBest: res.isNewBest,
@@ -236,6 +246,7 @@ export default function App() {
     });
     statsRef.current = res.nextStats;
     setStats(res.nextStats);
+    for (const theme of res.newlyUnlockedPalettes) trackEvent('theme_unlocked', { theme });
   }, []);
 
   // Top hanging book clicked in Lobby, or "Attach Page" on a finished page
@@ -269,6 +280,8 @@ export default function App() {
 
   // Hanging Book Attachment Ceremony finished (or skipped)
   const handleCeremonyComplete = useCallback(() => {
+    const day = weekBookRef.current.pendingAttachDay;
+    if (day !== null) trackEvent('weekbook_day_done', { day });
     const { nextState, triggerDay7Finale, archive } = attachPendingWeekBookPage(
       weekBookRef.current,
       statsRef.current.equippedPalette,
@@ -278,6 +291,7 @@ export default function App() {
     setCeremonyDayEntry(null);
 
     if (triggerDay7Finale && archive) {
+      trackEvent('weekbook_finished', {});
       setFinaleArchive(archive);
       setScreen('DAY7_FINALE');
     } else {

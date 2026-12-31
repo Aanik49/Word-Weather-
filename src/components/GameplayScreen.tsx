@@ -5,6 +5,7 @@ import { buildDailyShareText, shareOrCopyDailyResult } from '../game/dailyShare'
 import { getDailyTargetWord } from '../game/dictionary';
 import { getWeatherColors, PALETTES, WEATHER_META, WEATHER_ORDER } from '../game/palettes';
 import { WordWeatherEngine } from '../game/physicsEngine';
+import { trackEvent } from '../game/telemetry';
 import type {
   BauhausPalette,
   GameMode,
@@ -135,6 +136,7 @@ export function GameplayScreen({
     });
 
     engineRef.current = engine;
+    trackEvent('round_start', { mode, weather: initialWeather });
     engine.start(
       mode,
       initialWeather,
@@ -249,6 +251,7 @@ export function GameplayScreen({
     setSummary(null);
     setShareFeedback('idle');
     setPhase('ACTIVE');
+    trackEvent('round_start', { mode, weather: hud.weather });
     engine.start(
       mode,
       hud.weather,

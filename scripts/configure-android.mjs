@@ -26,6 +26,19 @@ if (fs.existsSync(manifestPath)) {
       '    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>',
     );
   }
+  // The game shows no ads, so Firebase Analytics must not read the advertising ID
+  if (!manifest.includes('google_analytics_adid_collection_enabled')) {
+    manifest = manifest
+      .replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ')
+      .replace(
+        '</application>',
+        '    <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />\n    </application>',
+      )
+      .replace(
+        '</manifest>',
+        '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />\n    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />\n</manifest>',
+      );
+  }
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 }
 
@@ -168,5 +181,49 @@ const adaptiveIconXml = `<?xml version="1.0" encoding="utf-8"?>
 
 fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher.xml'), adaptiveIconXml, 'utf8');
 fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher_round.xml'), adaptiveIconXml, 'utf8');
+
+// 4. App version comes from package.json; Play Store refuses an upload whose versionCode was used before
+const { version } = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8'));
+const versionParts = /^(\d+)\.(\d{1,2})\.(\d{1,2})$/.exec(version);
+if (!versionParts) {
+  console.error(`package.json version "${version}" must look like 1.2.3, with the last two numbers below 100.`);
+  process.exit(1);
+}
+const [major, minor, patch] = versionParts.slice(1).map(Number);
+const gradlePath = path.join(androidRoot, 'app', 'build.gradle');
+const gradle = fs.readFileSync(gradlePath, 'utf8');
+const versionedGradle = gradle
+  .replace(/versionCode \d+/, `versionCode ${major * 10000 + minor * 100 + patch}`)
+  .replace(/versionName "[^"]*"/, `versionName "${version}"`);
+if (!versionedGradle.includes(`versionName "${version}"`) || !/versionCode \d+/.test(versionedGradle)) {
+  console.error('Could not set the app version in android/app/build.gradle.');
+  process.exit(1);
+}
+
+// 5. Firebase. The config file is kept out of git; without it the app still builds, but reports nothing
+const firebaseConfig = path.resolve(process.cwd(), 'google-services.json');
+let appGradle = versionedGradle;
+if (fs.existsSync(firebaseConfig)) {
+  fs.copyFileSync(firebaseConfig, path.join(androidRoot, 'app', 'google-services.json'));
+  if (!appGradle.includes('com.google.firebase.crashlytics')) {
+    appGradle += "\napply plugin: 'com.google.firebase.crashlytics'\n";
+  }
+  const rootGradlePath = path.join(androidRoot, 'build.gradle');
+  let rootGradle = fs.readFileSync(rootGradlePath, 'utf8');
+  if (!rootGradle.includes('firebase-crashlytics-gradle')) {
+    rootGradle = rootGradle.replace(
+      /( *)classpath 'com\.google\.gms:google-services:[^']*'/,
+      "$&\n$1classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.8'",
+    );
+    if (!rootGradle.includes('firebase-crashlytics-gradle')) {
+      console.error('Could not add the Crashlytics Gradle plugin to android/build.gradle.');
+      process.exit(1);
+    }
+    fs.writeFileSync(rootGradlePath, rootGradle, 'utf8');
+  }
+} else {
+  console.warn('google-services.json not found: this build sends no crash reports or analytics.');
+}
+fs.writeFileSync(gradlePath, appGradle, 'utf8');
 
 console.log('Configured Android manifest, Bauhaus launch theme, and adaptive vector game icon.');

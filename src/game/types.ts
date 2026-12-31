@@ -65,7 +65,6 @@ export interface WeekBookDayEntry {
 export interface SavedWeekBookArchive {
   id: string;
   createdAt: number;
-  expiresAt: number;
   weekStartDate: string;
   weekEndDate: string;
   days: WeekBookDayEntry[];
@@ -78,7 +77,8 @@ export interface WeekBookState {
   days: WeekBookDayEntry[];
   lastCompletedDateKey: string | null;
   pendingAttachDay: number | null;
-  savedArchive: SavedWeekBookArchive | null;
+  /** Every finished book, newest first */
+  savedArchives: SavedWeekBookArchive[];
 }
 
 export interface LetterTile {

@@ -81,6 +81,7 @@ class BauhausAudioEngine {
       this.sfxGain.connect(this.masterGain);
 
       this.initWindGenerator();
+      document.addEventListener('visibilitychange', this.syncWithVisibility);
     }
 
     if (this.ctx.state === 'suspended') {
@@ -91,6 +92,12 @@ class BauhausAudioEngine {
       this.startMusicLoop();
     }
   }
+
+  /** Leaving the app or tab only hides the page, so audio must be silenced here or it plays on */
+  private syncWithVisibility = (): void => {
+    if (!this.ctx) return;
+    (document.hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
+  };
 
   public setContextState(weather: WeatherType, inGameplay: boolean, zenMode = false): void {
     this.currentWeather = weather;

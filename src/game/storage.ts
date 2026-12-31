@@ -115,8 +115,10 @@ export function recordRoundStats(
   if (params.mode === 'daily' && params.dailyCompleted) {
     const today = getTodayKey();
     if (dailyCompletedDate !== today) {
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      dailyStreak = dailyCompletedDate === getTodayKey(yesterday) ? dailyStreak + 1 : 1;
       dailyCompletedDate = today;
-      dailyStreak += 1;
     }
   }
 

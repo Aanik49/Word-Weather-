@@ -1,4 +1,5 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
+import { isNativeApp, isShareCanceled, saveToDocuments, shareFile } from './native';
 import { PALETTES } from './palettes';
 import {
   evaluateBookTimeline,
@@ -327,8 +328,21 @@ async function recordWithMediaRecorder(
   });
 }
 
-/** Triggers a standard browser file download without prematurely revoking the Blob URL */
-export function triggerExportDownload(exported: ExportedWeekBook): void {
+/**
+ * Saves the export: a browser download on the web, the Documents folder in the installed app.
+ * Returns a note for the player when the app saved it, or null when the browser shows its own download UI.
+ */
+export async function saveExportedBook(exported: ExportedWeekBook): Promise<string | null> {
+  if (isNativeApp) {
+    try {
+      return `Saved in ${await saveToDocuments(exported.blob, exported.filename)}`;
+    } catch (err) {
+      // Older Android versions or a file left by a previous install can refuse the write
+      console.error('Week Book save failed, offering the share sheet instead', err);
+      return (await shareExportedWeekBook(exported)) ? 'Not saved · Pick an app to keep it' : 'Could not save the file';
+    }
+  }
+
   const a = document.createElement('a');
   a.href = exported.url;
   a.download = exported.filename;
@@ -337,10 +351,12 @@ export function triggerExportDownload(exported: ExportedWeekBook): void {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+  return null;
 }
 
 /** Returns true if this device supports native mobile Share Sheet file saving (iOS Photos / Android Gallery) */
 export function canShareExportedBook(exported: ExportedWeekBook): boolean {
+  if (isNativeApp) return true;
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof File === 'undefined') {
     return false;
   }
@@ -357,6 +373,18 @@ export function canShareExportedBook(exported: ExportedWeekBook): boolean {
 
 /** Opens the native OS Share Sheet (Save Video to Photos / Gallery / Files / WhatsApp) on mobile devices */
 export async function shareExportedWeekBook(exported: ExportedWeekBook): Promise<boolean> {
+  const title = 'Word Weather — 7-Day Week Book';
+  const text = 'My 7-Day Word Weather Week Book animation';
+  if (isNativeApp) {
+    try {
+      await shareFile(exported.blob, exported.filename, title, text);
+      return true;
+    } catch (err) {
+      if (isShareCanceled(err)) return true;
+      console.error('Week Book share failed', err);
+      return false;
+    }
+  }
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof File === 'undefined') {
     return false;
   }
@@ -364,13 +392,13 @@ export async function shareExportedWeekBook(exported: ExportedWeekBook): Promise
     const file = new File([exported.blob], exported.filename, { type: exported.mimeType });
     await navigator.share({
       files: [file],
-      title: 'Word Weather — 7-Day Week Book',
-      text: 'My 7-Day Word Weather Week Book animation',
+      title,
+      text,
     });
     return true;
   } catch (err) {
     // AbortError means user closed the share sheet normally — treat gracefully
-    if (err instanceof DOMException && err.name === 'AbortError') {
+    if (isShareCanceled(err)) {
       return true;
     }
     return false;

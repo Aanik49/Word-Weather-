@@ -33,6 +33,8 @@ export interface EngineCallbacks {
 
 const BURST_POOL_SIZE = 96;
 
+const TAG_FONT = "800 11px 'Outfit', sans-serif";
+
 export class WordWeatherEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -345,10 +347,15 @@ export class WordWeatherEngine {
       return;
     }
 
-    if (this.mode === 'weekbook' && this.weekBookCollectedWords.includes(word)) {
+    if (this.isWordUsed(word)) {
       audioEngine.playReject();
       this.callbacks.onInvalidShake();
-      this.callbacks.onToast(`"${word}" already collected for Day ${this.weekBookDay}`, 1500);
+      this.callbacks.onToast(
+        this.mode === 'weekbook'
+          ? `"${word}" already collected for Day ${this.weekBookDay}`
+          : `"${word}" already used this round`,
+        1500,
+      );
       return;
     }
 
@@ -490,7 +497,7 @@ export class WordWeatherEngine {
     const count = 3;
     const step = this.width / (count + 0.45);
     const rx = this.width < 420 ? 44 : this.width < 640 ? 50 : 66;
-    const baseY = this.width < 640 ? 58 : 68;
+    const baseY = this.width < 640 ? 65 : 72; // leaves room for the message banner above
 
     this.clouds = [];
     for (let i = 0; i < count; i++) {
@@ -526,11 +533,28 @@ export class WordWeatherEngine {
     }
   }
 
+  private isWordUsed(word: string): boolean {
+    return this.wordsFound.includes(word) || this.weekBookCollectedWords.includes(word);
+  }
+
+  /** Next letter for the sky; in Daily, any target letter missing from it comes first */
+  private pickNextLetter(existingChars: string[]): string {
+    if (this.mode === 'daily' && !this.dailyTargetFound) {
+      const unmatched = [...existingChars];
+      for (const char of this.dailyTargetWord) {
+        const idx = unmatched.indexOf(char);
+        if (idx === -1) return char;
+        unmatched.splice(idx, 1);
+      }
+    }
+    return pickBalancedLetter(existingChars);
+  }
+
   private spawnLetter(charOverride?: string, xOverride?: number, yOverride?: number): void {
     const size = this.getTileSize();
     const margin = Math.max(32, size * 0.8);
     const existingChars = this.letters.map((l) => l.char);
-    const char = (charOverride ?? pickBalancedLetter(existingChars)).toUpperCase();
+    const char = (charOverride ?? this.pickNextLetter(existingChars)).toUpperCase();
 
     // Spawn from one of the clouds when not overridden
     let x = xOverride;
@@ -572,7 +596,7 @@ export class WordWeatherEngine {
 
     for (let i = 0; i < total; i++) {
       this.spawnLetter(
-        undefined,
+        pickBalancedLetter(this.letters.map((l) => l.char)),
         undefined,
         ceilY + 34 + Math.random() * Math.max(120, this.height * 0.48),
       );
@@ -666,7 +690,7 @@ export class WordWeatherEngine {
             const slice = run.slice(start, start + len);
             if (slice.some((t) => usedInAlignment.has(t.id))) continue;
             const word = slice.map((t) => t.char).join('');
-            if (isValidEnglishWord(word, this.settings.minWordLen)) {
+            if (isValidEnglishWord(word, this.settings.minWordLen) && !this.isWordUsed(word)) {
               const centerX = slice.reduce((s, t) => s + t.x, 0) / slice.length;
               const centerY = slice.reduce((s, t) => s + t.y, 0) / slice.length;
               bestCandidate = {
@@ -867,7 +891,7 @@ export class WordWeatherEngine {
                 : half + 16 + Math.random() * Math.max(40, this.width - tile.size - 32);
               tile.y = ceilY + half;
               tile.vy = 54 + Math.random() * 24;
-              tile.char = pickBalancedLetter(this.letters.map((l) => l.char));
+              tile.char = this.pickNextLetter(this.letters.filter((l) => l !== tile).map((l) => l.char));
               tile.pts = getLetterPoints(tile.char);
               tile.scaleX = 0.5;
               tile.scaleY = 0.5;
@@ -885,7 +909,7 @@ export class WordWeatherEngine {
     if (w === 'snow') {
       this.resolveSnowStacking(floorY);
     } else {
-      this.resolveGeneralCollisions();
+      this.resolveGeneralCollisions(ceilY, floorY);
     }
 
     // Periodic scan for physically aligned horizontal words
@@ -1017,24 +1041,35 @@ export class WordWeatherEngine {
     }
   }
 
-  private resolveGeneralCollisions(): void {
-    for (let i = 0; i < this.letters.length; i++) {
-      const a = this.letters[i];
-      for (let j = i + 1; j < this.letters.length; j++) {
-        const b = this.letters[j];
-        const minD = (a.size + b.size) * 0.54;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 0.001 && dist < minD) {
-          const overlap = (minD - dist) * 0.42;
-          const nx = dx / dist;
-          const ny = dy / dist;
-          a.x -= nx * overlap;
-          a.y -= ny * overlap;
-          b.x += nx * overlap;
-          b.y += ny * overlap;
+  /** Square-on-square separation, so tiles stay readable. Each push is capped, so tiles slide apart instead of jumping. */
+  private resolveGeneralCollisions(ceilY: number, floorY: number): void {
+    const gap = 5; // room for the 4px tile shadow
+    for (let pass = 0; pass < 6; pass++) {
+      for (let i = 0; i < this.letters.length; i++) {
+        const a = this.letters[i];
+        for (let j = i + 1; j < this.letters.length; j++) {
+          const b = this.letters[j];
+          const minD = (a.size + b.size) * 0.5 + gap;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const overlapX = minD - Math.abs(dx);
+          const overlapY = minD - Math.abs(dy);
+          if (overlapX <= 0 || overlapY <= 0) continue;
+          if (overlapX < overlapY) {
+            const push = Math.min(overlapX * 0.35, 2) * (dx >= 0 ? 1 : -1);
+            a.x -= push;
+            b.x += push;
+          } else {
+            const push = Math.min(overlapY * 0.35, 2) * (dy >= 0 ? 1 : -1);
+            a.y -= push;
+            b.y += push;
+          }
         }
+      }
+      for (const tile of this.letters) {
+        const half = tile.size * 0.5;
+        tile.x = Math.max(half + 10, Math.min(this.width - half - 10, tile.x));
+        tile.y = Math.max(ceilY + half, Math.min(floorY - half, tile.y));
       }
     }
   }
@@ -1275,45 +1310,18 @@ export class WordWeatherEngine {
     }
 
     // 6. Physics-Aligned Word Brackets (tappable 2× bonus captures!)
-    for (const candidate of this.alignedWords) {
-      const tiles = candidate.tileIds
-        .map((id) => this.letters.find((l) => l.id === id))
-        .filter((l): l is LetterTile => Boolean(l));
-      if (tiles.length < this.settings.minWordLen) continue;
-
-      const minX = Math.min(...tiles.map((t) => t.x - t.size * 0.5)) - 6;
-      const maxX = Math.max(...tiles.map((t) => t.x + t.size * 0.5)) + 6;
-      const minY = Math.min(...tiles.map((t) => t.y - t.size * 0.5)) - 6;
-      const maxY = Math.max(...tiles.map((t) => t.y + t.size * 0.5)) + 6;
-
-      ctx.save();
-      ctx.strokeStyle = p.red;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([6, 4]);
+    const alignedRows = this.alignedWords.flatMap((candidate) => {
+      const row = this.getAlignedRow(candidate);
+      return row ? [row] : [];
+    });
+    ctx.save();
+    ctx.strokeStyle = p.red;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
+    for (const { minX, maxX, minY, maxY } of alignedRows) {
       ctx.strokeRect(minX, minY, maxX - minX, maxY - minY);
-      ctx.setLineDash([]);
-
-      // Small tappable capture tag above the aligned row
-      const label = `TAP · ${candidate.word} 2×`;
-      ctx.font = "800 10px 'Outfit', sans-serif";
-      const tw = ctx.measureText(label).width + 14;
-      const bx = Math.max(8, Math.min(W - tw - 8, (minX + maxX) * 0.5 - tw * 0.5));
-      const by = Math.max(ceilY + 4, minY - 22);
-
-      ctx.fillStyle = p.ink;
-      ctx.fillRect(bx + 2, by + 2, tw, 18);
-      ctx.fillStyle = p.red;
-      ctx.strokeStyle = p.ink;
-      ctx.lineWidth = 2;
-      ctx.fillRect(bx, by, tw, 18);
-      ctx.strokeRect(bx, by, tw, 18);
-
-      ctx.fillStyle = '#F4F1DE';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, bx + tw * 0.5, by + 9.5);
-      ctx.restore();
     }
+    ctx.restore();
 
     // 7. Active Word Selection Chain Line
     const chosen = this.getSelectedLetters();
@@ -1373,7 +1381,7 @@ export class WordWeatherEngine {
       if (tile.pts > 1) {
         ctx.fillStyle = p.ink;
         ctx.globalAlpha = 0.65;
-        ctx.font = "700 9px 'JetBrains Mono', monospace";
+        ctx.font = "700 11px 'JetBrains Mono', monospace";
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
         ctx.fillText(String(tile.pts), half - 4, half - 3);
@@ -1388,12 +1396,31 @@ export class WordWeatherEngine {
         ctx.fillRect(-half, -half, 16, 16);
         ctx.strokeRect(-half, -half, 16, 16);
         ctx.fillStyle = '#F4F1DE';
-        ctx.font = "800 10px 'Outfit', sans-serif";
+        ctx.font = "800 11px 'Outfit', sans-serif";
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(selIdx + 1), -half + 8, -half + 8.5);
       }
 
+      ctx.restore();
+    }
+
+    // Capture tags go over the tiles, so no tile hides them
+    for (const { label, tagX, tagY, tagW } of alignedRows) {
+      ctx.save();
+      ctx.font = TAG_FONT;
+      ctx.fillStyle = p.ink;
+      ctx.fillRect(tagX + 2, tagY + 2, tagW, 18);
+      ctx.fillStyle = p.red;
+      ctx.strokeStyle = p.ink;
+      ctx.lineWidth = 2;
+      ctx.fillRect(tagX, tagY, tagW, 18);
+      ctx.strokeRect(tagX, tagY, tagW, 18);
+
+      ctx.fillStyle = '#F4F1DE';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, tagX + tagW * 0.5, tagY + 9.5);
       ctx.restore();
     }
 
@@ -1484,7 +1511,7 @@ export class WordWeatherEngine {
       ctx.fillText(fp.text, fp.x, fp.subtext ? fp.y - 6 : fp.y + 1);
 
       if (fp.subtext) {
-        ctx.font = "800 9px 'Outfit', sans-serif";
+        ctx.font = "800 11px 'Outfit', sans-serif";
         ctx.fillText(fp.subtext, fp.x, fp.y + 10);
       }
       ctx.restore();
@@ -1512,22 +1539,38 @@ export class WordWeatherEngine {
     });
   }
 
+  /** Bracket around an aligned word and the box of its capture tag; null once a tile is gone */
+  private getAlignedRow(candidate: AlignedWordCandidate) {
+    const tiles = candidate.tileIds
+      .map((id) => this.letters.find((l) => l.id === id))
+      .filter((l): l is LetterTile => Boolean(l));
+    if (tiles.length < this.settings.minWordLen) return null;
+    const minX = Math.min(...tiles.map((t) => t.x - t.size * 0.5)) - 6;
+    const maxX = Math.max(...tiles.map((t) => t.x + t.size * 0.5)) + 6;
+    const minY = Math.min(...tiles.map((t) => t.y - t.size * 0.5)) - 6;
+    const maxY = Math.max(...tiles.map((t) => t.y + t.size * 0.5)) + 6;
+    const label = `TAP · ${candidate.word} 2×`;
+    this.ctx.save();
+    this.ctx.font = TAG_FONT;
+    const tagW = this.ctx.measureText(label).width + 14;
+    this.ctx.restore();
+    const tagX = Math.max(8, Math.min(this.width - tagW - 8, (minX + maxX - tagW) * 0.5));
+    // Centred on the gap between rows, where it hides no letter; below a row that touches the clouds
+    const tagY = minY - 6 >= this.getCeilingY() ? minY - 6 : maxY - 12;
+    return { minX, maxX, minY, maxY, label, tagX, tagY, tagW };
+  }
+
   private hitAlignedBanner(x: number, y: number): AlignedWordCandidate | undefined {
-    const ceilY = this.getCeilingY();
-    for (const candidate of this.alignedWords) {
-      const tiles = candidate.tileIds
-        .map((id) => this.letters.find((l) => l.id === id))
-        .filter((l): l is LetterTile => Boolean(l));
-      if (tiles.length < this.settings.minWordLen) continue;
-      const minX = Math.min(...tiles.map((t) => t.x - t.size * 0.5)) - 10;
-      const maxX = Math.max(...tiles.map((t) => t.x + t.size * 0.5)) + 10;
-      const minY = Math.min(...tiles.map((t) => t.y - t.size * 0.5)) - 6;
-      const by = Math.max(ceilY + 4, minY - 26);
-      if (x >= minX && x <= maxX && y >= by - 4 && y <= by + 24) {
-        return candidate;
-      }
-    }
-    return undefined;
+    return this.alignedWords.find((candidate) => {
+      const row = this.getAlignedRow(candidate);
+      return (
+        row &&
+        x >= row.tagX - 6 &&
+        x <= row.tagX + row.tagW + 6 &&
+        y >= row.tagY - 6 &&
+        y <= row.tagY + 24
+      );
+    });
   }
 
   private hitTile(x: number, y: number): LetterTile | null {
@@ -1577,7 +1620,7 @@ export class WordWeatherEngine {
 
     if (this.settings.autoSubmit) {
       const word = this.getSelectedLetters().map((l) => l.char).join('');
-      if (word.length >= 4 && isValidEnglishWord(word, this.settings.minWordLen)) {
+      if (word.length >= 4 && isValidEnglishWord(word, this.settings.minWordLen) && !this.isWordUsed(word)) {
         this.submitWord();
       }
     }

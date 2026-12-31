@@ -25,6 +25,7 @@ interface GameplayScreenProps {
   weekBookDay?: number;
   initialWeekBookWords?: string[];
   onWeekBookWordFound?: (word: string, weather: WeatherType) => void;
+  onAttachWeekBookPage: () => void;
   onWeatherChange: (weather: WeatherType) => void;
   onExitToLobby: () => void;
   onOpenSettings: () => void;
@@ -63,6 +64,7 @@ export function GameplayScreen({
   weekBookDay = 1,
   initialWeekBookWords = [],
   onWeekBookWordFound,
+  onAttachWeekBookPage,
   onWeatherChange,
   onExitToLobby,
   onOpenSettings,
@@ -191,6 +193,9 @@ export function GameplayScreen({
         } else if (phase === 'PAUSED') {
           engine.setPaused(false);
           setPhase('ACTIVE');
+        } else {
+          // Round summary and finished Week Book page have nothing to go back to but the lobby
+          onExitToLobby();
         }
         return;
       }
@@ -216,7 +221,7 @@ export function GameplayScreen({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase]);
+  }, [phase, onExitToLobby]);
 
   const handlePauseToggle = () => {
     const engine = engineRef.current;
@@ -231,10 +236,16 @@ export function GameplayScreen({
     }
   };
 
+  // Leaving a Classic round midway still counts its score (no-op once the round is finished)
+  const saveUnfinishedClassicRound = () => {
+    if (mode === 'classic' && hud.wordsCount > 0) engineRef.current?.finishRoundEarly();
+  };
+
   const handleRestart = () => {
     const engine = engineRef.current;
     if (!engine) return;
     audioEngine.playUiClick();
+    saveUnfinishedClassicRound();
     setSummary(null);
     setShareFeedback('idle');
     setPhase('ACTIVE');
@@ -268,6 +279,34 @@ export function GameplayScreen({
     }
   };
 
+  const modeTitle =
+    mode === 'daily'
+      ? 'Daily Cloud'
+      : mode === 'zen'
+        ? 'Zen Mode'
+        : mode === 'weekbook'
+          ? `Week Book · Day ${hud.weekBookDay}`
+          : `Level ${hud.level}`;
+
+  const modeDetail =
+    mode === 'daily' ? (
+      <span
+        className="text-[11px] font-bold"
+        style={{ color: hud.dailyTargetFound ? palette.blue : palette.ink }}
+      >
+        Target · {hud.dailyTargetWord}
+        {hud.dailyTargetFound ? ' ✓' : ''}
+      </span>
+    ) : mode === 'zen' ? (
+      <span className="text-[11px] font-semibold opacity-75">Calm Physics · Untimed</span>
+    ) : mode === 'weekbook' ? (
+      <span className="text-[11px] font-bold" style={{ color: palette.blue }}>
+        Daily Page · {hud.weekBookCollectedCount}/{hud.weekBookGoal} Words
+      </span>
+    ) : (
+      <span className="text-[11px] font-semibold opacity-75">Combo {hud.combo}×</span>
+    );
+
   return (
     <section
       className="relative w-full h-full flex flex-col overflow-hidden"
@@ -280,7 +319,7 @@ export function GameplayScreen({
     >
       {/* COMPACT LOW-OCCLUSION TOP BAUHAUS HUD */}
       <header
-        className="w-full border-b-[3px] px-2.5 sm:px-5 py-1.5 sm:py-2 shrink-0 z-20"
+        className="relative w-full border-b-[3px] px-2.5 sm:px-5 py-1.5 sm:py-2 shrink-0 z-20"
         style={{ borderColor: palette.ink, backgroundColor: palette.paper }}
       >
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
@@ -297,35 +336,9 @@ export function GameplayScreen({
             </button>
             <div className="hidden sm:flex flex-col leading-tight">
               <span className="font-display font-black text-xs uppercase tracking-wider">
-                {mode === 'daily'
-                  ? 'Daily Cloud'
-                  : mode === 'zen'
-                    ? 'Zen Mode'
-                    : mode === 'weekbook'
-                      ? `Week Book · Day ${hud.weekBookDay}`
-                      : `Level ${hud.level}`}
+                {modeTitle}
               </span>
-              {mode === 'daily' ? (
-                <span
-                  className="text-[11px] font-bold"
-                  style={{ color: hud.dailyTargetFound ? palette.blue : palette.ink }}
-                >
-                  Target · {hud.dailyTargetWord}
-                  {hud.dailyTargetFound ? ' ✓' : ''}
-                </span>
-              ) : mode === 'zen' ? (
-                <span className="text-[11px] font-semibold opacity-75">
-                  Calm Physics · Untimed
-                </span>
-              ) : mode === 'weekbook' ? (
-                <span className="text-[11px] font-bold" style={{ color: palette.blue }}>
-                  Daily Page · {hud.weekBookCollectedCount}/{hud.weekBookGoal} Words
-                </span>
-              ) : (
-                <span className="text-[11px] font-semibold opacity-75">
-                  Combo {hud.combo}×
-                </span>
-              )}
+              {modeDetail}
             </div>
           </div>
 
@@ -335,21 +348,21 @@ export function GameplayScreen({
             style={{ borderColor: palette.ink, backgroundColor: palette.paper }}
           >
             <div className="px-2.5 sm:px-4 py-0.5 border-r-[3px] text-center" style={{ borderColor: palette.ink }}>
-              <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider">Score</div>
+              <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">Score</div>
               <div className="font-mono-num font-bold text-sm sm:text-base leading-tight">
                 {hud.score.toLocaleString()}
               </div>
             </div>
 
             <div className="px-2.5 sm:px-4 py-0.5 border-r-[3px] text-center" style={{ borderColor: palette.ink }}>
-              <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider">Words</div>
+              <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">Words</div>
               <div className="font-mono-num font-bold text-sm sm:text-base leading-tight">
                 {mode === 'weekbook' ? hud.weekBookCollectedCount : hud.wordsCount}
               </div>
             </div>
 
             <div className="px-2.5 sm:px-4 py-0.5 text-center min-w-[54px]">
-              <div className="text-[9px] font-bold opacity-70 uppercase tracking-wider">
+              <div className="text-[11px] font-bold opacity-70 uppercase tracking-wider">
                 {mode === 'daily' ? 'Time' : mode === 'zen' ? 'Pace' : mode === 'weekbook' ? `Day ${hud.weekBookDay}` : 'Goal'}
               </div>
               <div
@@ -388,6 +401,21 @@ export function GameplayScreen({
             </button>
           </div>
         </div>
+
+        {/* Phones have no room beside the pause button, so mode details get their own line */}
+        <div className="sm:hidden flex items-center justify-between gap-2 pt-1 leading-tight">
+          <span className="font-display font-black text-xs uppercase tracking-wider">{modeTitle}</span>
+          {modeDetail}
+        </div>
+
+        {/* Time left to keep the combo */}
+        {hud.combo > 1 && (
+          <div
+            aria-hidden="true"
+            className="absolute left-0 -bottom-[3px] h-1 transition-[width] duration-300 ease-linear"
+            style={{ width: `${hud.comboProgress * 100}%`, backgroundColor: palette.red }}
+          />
+        )}
       </header>
 
       {/* FULL-BLEED ISOLATED PHYSICS SKY CANVAS */}
@@ -398,10 +426,10 @@ export function GameplayScreen({
           aria-label="Word Weather sky playfield"
         />
 
-        {/* Non-blocking Toast Banner */}
-        <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 max-w-[92%]">
+        {/* Non-blocking Toast Banner: hangs from the header, above the clouds (see buildClouds) */}
+        <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 z-20 max-w-[92%]">
           <div
-            className={`border-[3px] px-3 py-1 text-[11px] sm:text-xs font-display font-extrabold tracking-wide transition-opacity duration-200 whitespace-nowrap truncate ${
+            className={`border-[3px] border-t-0 px-3 py-1 text-[11px] sm:text-xs font-display font-extrabold tracking-wide transition-opacity duration-200 whitespace-nowrap truncate ${
               toastVisible ? 'opacity-100' : 'opacity-0'
             }`}
             style={{
@@ -449,7 +477,7 @@ export function GameplayScreen({
                     >
                       <span className="leading-none">{tile.char}</span>
                       <span
-                        className="absolute top-0 left-0 px-[3px] py-[1px] text-[8px] font-mono-num font-bold leading-none"
+                        className="absolute top-0 left-0 px-[3px] py-[1px] text-[11px] font-mono-num font-bold leading-none"
                         style={{ backgroundColor: palette.ink, color: palette.paper }}
                       >
                         {idx + 1}
@@ -461,7 +489,7 @@ export function GameplayScreen({
                   <div
                     key={`slot-${idx}`}
                     aria-hidden="true"
-                    className="h-9 sm:h-10 border-[2px] border-dashed flex items-center justify-center text-[10px] font-mono-num opacity-25 min-w-0"
+                    className="h-9 sm:h-10 border-[2px] border-dashed flex items-center justify-center text-[11px] font-mono-num opacity-25 min-w-0"
                     style={{ borderColor: palette.ink }}
                   >
                     {idx + 1}
@@ -638,6 +666,7 @@ export function GameplayScreen({
                 type="button"
                 onClick={() => {
                   audioEngine.playTileDeselect();
+                  saveUnfinishedClassicRound();
                   onExitToLobby();
                 }}
                 className="bauhaus-press w-full h-11 border-[2.5px] flex items-center justify-center font-display font-extrabold text-xs uppercase tracking-wider cursor-pointer"
@@ -670,7 +699,9 @@ export function GameplayScreen({
               <div>
                 <h2 className="font-display font-black text-xl uppercase tracking-wide">
                   {summary.mode === 'daily'
-                    ? 'Daily Complete'
+                    ? summary.dailyTargetFound
+                      ? 'Daily Complete'
+                      : 'Daily Over'
                     : summary.mode === 'zen'
                       ? 'Zen Session'
                       : 'Session Summary'}
@@ -708,7 +739,7 @@ export function GameplayScreen({
                       }}
                     >
                       <div className="min-w-0">
-                        <div className="text-[10px] font-display font-black uppercase tracking-wider opacity-75">
+                        <div className="text-[11px] font-display font-black uppercase tracking-wider opacity-75">
                           Theme Unlocked
                         </div>
                         <div className="font-display font-black text-sm uppercase truncate">
@@ -725,7 +756,7 @@ export function GameplayScreen({
                             audioEngine.playWordVictory(3, false);
                             onSelectPalette(pid);
                           }}
-                          className="bauhaus-press ml-1 px-2.5 py-1 border-2 font-display font-black text-[10px] uppercase cursor-pointer whitespace-nowrap"
+                          className="bauhaus-press ml-1 px-2.5 py-1 border-2 font-display font-black text-[11px] uppercase cursor-pointer whitespace-nowrap"
                           style={{
                             borderColor: unlockedPal.ink,
                             backgroundColor: isEquipped ? unlockedPal.ink : unlockedPal.yellow,
@@ -823,19 +854,19 @@ export function GameplayScreen({
 
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div className="border-[3px] p-2.5" style={{ borderColor: palette.ink }}>
-                <div className="text-[10px] font-bold opacity-70 uppercase">Words</div>
+                <div className="text-[11px] font-bold opacity-70 uppercase">Words</div>
                 <div className="font-mono-num font-bold text-xl" style={{ color: palette.blue }}>
                   {summary.wordsFound.length}
                 </div>
               </div>
               <div className="border-[3px] p-2.5" style={{ borderColor: palette.ink }}>
-                <div className="text-[10px] font-bold opacity-70 uppercase">Best Word</div>
+                <div className="text-[11px] font-bold opacity-70 uppercase">Best Word</div>
                 <div className="font-display font-black text-base truncate mt-0.5" style={{ color: palette.red }}>
                   {summary.bestWord || '—'}
                 </div>
               </div>
               <div className="border-[3px] p-2.5" style={{ borderColor: palette.ink }}>
-                <div className="text-[10px] font-bold opacity-70 uppercase">Physics</div>
+                <div className="text-[11px] font-bold opacity-70 uppercase">Physics</div>
                 <div className="font-mono-num font-bold text-xl">{summary.physicsBonuses}×</div>
               </div>
             </div>
@@ -909,7 +940,7 @@ export function GameplayScreen({
                 style={{ borderColor: palette.ink }}
               >
                 <div className="min-w-0">
-                  <div className="text-[10px] font-mono-num font-bold uppercase tracking-widest opacity-70">
+                  <div className="text-[11px] font-mono-num font-bold uppercase tracking-widest opacity-70">
                     Word Weather · Page 0{completedBookPage.dayNumber}
                   </div>
                   <h2 className="font-display font-black text-lg sm:text-xl uppercase tracking-tight leading-tight mt-0.5">
@@ -933,7 +964,7 @@ export function GameplayScreen({
                     style={{ borderColor: palette.ink, backgroundColor: palette.paper }}
                   >
                     <span
-                      className="font-mono-num text-[10px] font-extrabold shrink-0"
+                      className="font-mono-num text-[11px] font-extrabold shrink-0"
                       style={{ color: palette.blue }}
                     >
                       {String(idx + 1).padStart(2, '0')}
@@ -945,18 +976,31 @@ export function GameplayScreen({
                 ))}
               </div>
 
-              {/* Lobby Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  audioEngine.playUiClick();
-                  onExitToLobby();
-                }}
-                className="bauhaus-btn w-full h-12 mt-1 font-display font-black text-sm uppercase tracking-wider cursor-pointer"
-                style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
-              >
-                Lobby
-              </button>
+              {/* The next day's page only opens once this one is attached; it can also be done later from the Lobby */}
+              <div className="grid grid-cols-3 gap-3 mt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playUiClick();
+                    onAttachWeekBookPage();
+                  }}
+                  className="bauhaus-btn col-span-2 h-12 font-display font-black text-sm uppercase tracking-wider cursor-pointer"
+                  style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
+                >
+                  Attach Page
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playUiClick();
+                    onExitToLobby();
+                  }}
+                  className="bauhaus-btn h-12 font-display font-extrabold text-sm uppercase tracking-wider cursor-pointer"
+                  style={{ backgroundColor: palette.paper, color: palette.ink }}
+                >
+                  Lobby
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -9,7 +9,6 @@ import type {
 
 const WEEK_BOOK_KEY = 'word_weather_week_book_v1';
 export const WEEK_BOOK_DAILY_GOAL = 10;
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 function makeEmptyDay(dayNumber: number, dateKey: string): WeekBookDayEntry {
   return {
@@ -22,7 +21,7 @@ function makeEmptyDay(dayNumber: number, dateKey: string): WeekBookDayEntry {
   };
 }
 
-function makeFreshWeek(savedArchive: SavedWeekBookArchive | null): WeekBookState {
+function makeFreshWeek(savedArchives: SavedWeekBookArchive[]): WeekBookState {
   const today = getTodayKey();
   return {
     weekId: `wb-${today}-${Math.random().toString(36).slice(2, 6)}`,
@@ -30,26 +29,30 @@ function makeFreshWeek(savedArchive: SavedWeekBookArchive | null): WeekBookState
     days: [makeEmptyDay(1, today)],
     lastCompletedDateKey: null,
     pendingAttachDay: null,
-    savedArchive,
+    savedArchives,
   };
 }
 
+/** State saved by versions that kept a single book for 7 days */
+type StoredWeekBookState = Omit<WeekBookState, 'savedArchives'> & {
+  savedArchives?: SavedWeekBookArchive[];
+  savedArchive?: SavedWeekBookArchive | null;
+};
+
 /**
- * Normalizes a WeekBookState against the current calendar date & 7-day archive expiry.
- * - Expires savedArchive automatically after 7 days.
+ * Normalizes a WeekBookState against the current calendar date.
+ * - Moves a single saved book from older versions onto the shelf.
  * - Advances from Day N to Day N+1 once a new calendar day arrives after Day N was attached.
  * - Starts a fresh Week (Day 1) on a new calendar day after Day 7 was completed & attached.
  */
-export function normalizeWeekBookState(raw: WeekBookState, now = Date.now()): WeekBookState {
+export function normalizeWeekBookState(raw: StoredWeekBookState): WeekBookState {
   const today = getTodayKey();
-  let savedArchive = raw.savedArchive ?? null;
-  if (savedArchive && now >= savedArchive.expiresAt) {
-    savedArchive = null;
-  }
+  const { savedArchive: legacyArchive, ...current } = raw;
+  const savedArchives = current.savedArchives ?? (legacyArchive ? [legacyArchive] : []);
 
   let state: WeekBookState = {
-    ...raw,
-    savedArchive,
+    ...current,
+    savedArchives,
     days: Array.isArray(raw.days) && raw.days.length > 0 ? raw.days : [makeEmptyDay(1, today)],
   };
 
@@ -65,7 +68,7 @@ export function normalizeWeekBookState(raw: WeekBookState, now = Date.now()): We
     state.lastCompletedDateKey !== today
   ) {
     if (state.currentDayNumber >= 7) {
-      state = makeFreshWeek(savedArchive);
+      state = makeFreshWeek(savedArchives);
     } else {
       const nextDayNum = state.currentDayNumber + 1;
       const hasNext = state.days.some((d) => d.dayNumber === nextDayNum);
@@ -92,16 +95,16 @@ export function loadWeekBookState(): WeekBookState {
   try {
     const raw = localStorage.getItem(WEEK_BOOK_KEY);
     if (!raw) {
-      const fresh = makeFreshWeek(null);
+      const fresh = makeFreshWeek([]);
       saveWeekBookState(fresh);
       return fresh;
     }
-    const parsed = JSON.parse(raw) as WeekBookState;
+    const parsed = JSON.parse(raw) as StoredWeekBookState;
     const normalized = normalizeWeekBookState(parsed);
     saveWeekBookState(normalized);
     return normalized;
   } catch {
-    return makeFreshWeek(null);
+    return makeFreshWeek([]);
   }
 }
 
@@ -178,8 +181,8 @@ export function recordWeekBookWord(
 
 /**
  * Marks the pending day's page as attached inside the physical Week Book.
- * If Day 7 was just attached, archives the completed 7-day Week Book for 7 days
- * (replacing any previous week's archive) and returns `triggerDay7Finale: true`.
+ * If Day 7 was just attached, puts the completed Week Book on the shelf
+ * and returns `triggerDay7Finale: true`.
  */
 export function attachPendingWeekBookPage(
   state: WeekBookState,
@@ -192,41 +195,32 @@ export function attachPendingWeekBookPage(
     d.dayNumber === attachDayNum ? { ...d, attachedToBook: true } : d,
   );
 
-  let savedArchive = state.savedArchive;
-  let triggerDay7Finale = false;
+  let archive: SavedWeekBookArchive | null = null;
 
   if (attachDayNum >= 7) {
     const now = Date.now();
     const sortedDays = [...nextDays].sort((a, b) => a.dayNumber - b.dayNumber).slice(0, 7);
-    savedArchive = {
+    archive = {
       id: `archive-${today}-${now}`,
       createdAt: now,
-      expiresAt: now + SEVEN_DAYS_MS,
       weekStartDate: sortedDays[0]?.dateKey ?? today,
       weekEndDate: sortedDays[sortedDays.length - 1]?.dateKey ?? today,
       days: sortedDays,
       paletteId,
     };
-    triggerDay7Finale = true;
   }
 
   const nextState: WeekBookState = {
     ...state,
     days: nextDays,
-    lastCompletedDateKey: today,
+    // Keep the date the words were finished: a page attached a day late must not lock the new day
+    lastCompletedDateKey: state.lastCompletedDateKey ?? today,
     pendingAttachDay: null,
-    savedArchive,
+    savedArchives: archive ? [archive, ...state.savedArchives] : state.savedArchives,
   };
 
   saveWeekBookState(nextState);
-  return { nextState, triggerDay7Finale, archive: triggerDay7Finale ? savedArchive : null };
-}
-
-export function getArchiveDaysRemaining(archive: SavedWeekBookArchive | null, now = Date.now()): number {
-  if (!archive) return 0;
-  const remainingMs = archive.expiresAt - now;
-  if (remainingMs <= 0) return 0;
-  return Math.max(1, Math.ceil(remainingMs / (24 * 60 * 60 * 1000)));
+  return { nextState, triggerDay7Finale: archive !== null, archive };
 }
 
 export function getAttachedDaysCount(state: WeekBookState): number {
@@ -282,7 +276,6 @@ export function createTestDay7Archive(
   const archive: SavedWeekBookArchive = {
     id: `archive-test-${now}`,
     createdAt: now,
-    expiresAt: now + SEVEN_DAYS_MS,
     weekStartDate: days[0].dateKey,
     weekEndDate: days[6].dateKey,
     days,
@@ -291,7 +284,7 @@ export function createTestDay7Archive(
 
   const nextState: WeekBookState = {
     ...state,
-    savedArchive: archive,
+    savedArchives: [archive, ...state.savedArchives],
   };
 
   saveWeekBookState(nextState);

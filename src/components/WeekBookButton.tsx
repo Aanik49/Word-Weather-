@@ -111,13 +111,13 @@ export function WeekBookButton({
           {highlightReady && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -right-[86px] sm:-right-[94px] top-1/2 -translate-y-1/2 flex items-center gap-1 animate-bounce z-30"
+              className="pointer-events-none absolute -right-[98px] sm:-right-[106px] top-1/2 -translate-y-1/2 flex items-center gap-1 animate-bounce z-30"
             >
               <span className="font-display font-black text-sm" style={{ color: palette.red }}>
                 ◀
               </span>
               <span
-                className="px-1.5 py-0.5 border-[2px] font-display font-black text-[9px] uppercase tracking-wider whitespace-nowrap"
+                className="px-1.5 py-0.5 border-[2px] font-display font-black text-[11px] uppercase tracking-wider whitespace-nowrap"
                 style={{
                   borderColor: palette.ink,
                   backgroundColor: palette.yellow,

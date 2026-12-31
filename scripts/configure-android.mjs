@@ -10,7 +10,7 @@ if (!fs.existsSync(androidRoot)) {
   process.exit(1);
 }
 
-// 1. Lock MainActivity to portrait orientation for smooth mobile gameplay
+// 1. Lock MainActivity to portrait orientation for smooth mobile gameplay & allow touch haptics
 if (fs.existsSync(manifestPath)) {
   let manifest = fs.readFileSync(manifestPath, 'utf8');
   if (!manifest.includes('android:screenOrientation=')) {
@@ -18,8 +18,15 @@ if (fs.existsSync(manifestPath)) {
       /(<activity\b[^>]*android:name="[^"]*MainActivity")/,
       '$1\n            android:screenOrientation="portrait"',
     );
-    fs.writeFileSync(manifestPath, manifest, 'utf8');
   }
+  // navigator.vibrate is silently ignored in the WebView without this permission
+  if (!manifest.includes('android.permission.VIBRATE')) {
+    manifest = manifest.replace(
+      '</manifest>',
+      '    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>',
+    );
+  }
+  fs.writeFileSync(manifestPath, manifest, 'utf8');
 }
 
 // 2. Write Bauhaus cream (#F4F1DE) colors & launch theme (removes default Capacitor splash logo)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Download, Lock, Play, Share2, X } from 'lucide-react';
 import { audioEngine } from '../game/audioEngine';
+import { isNativeApp } from '../game/native';
 import {
   getPaletteUnlockProgress,
   PALETTE_ORDER,
@@ -8,13 +9,12 @@ import {
   WEATHER_META,
   WEATHER_ORDER,
 } from '../game/palettes';
-import { getArchiveDaysRemaining } from '../game/weekBook';
 import {
   canShareExportedBook,
   formatExportSize,
   generateAnimatedWeekBook,
+  saveExportedBook,
   shareExportedWeekBook,
-  triggerExportDownload,
   type ExportedWeekBook,
 } from '../game/weekBookExport';
 import type {
@@ -32,13 +32,19 @@ interface BauhausModalProps {
   palette: BauhausPalette;
   settings: GameSettings;
   stats: PlayerStats;
-  savedWeekBookArchive: SavedWeekBookArchive | null;
+  savedWeekBooks: SavedWeekBookArchive[];
   weekBookCurrentDay: number;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onSelectPalette: (id: PaletteId) => void;
   onReplaySplash: () => void;
-  onReplayWeekBookFinale: () => void;
+  onReplayWeekBookFinale: (book: SavedWeekBookArchive) => void;
+}
+
+function formatWeek(book: SavedWeekBookArchive): string {
+  const format = (dateKey: string) =>
+    new Date(`${dateKey}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return `${format(book.weekStartDate)} – ${format(book.weekEndDate)}`;
 }
 
 export function BauhausModal({
@@ -46,7 +52,7 @@ export function BauhausModal({
   palette,
   settings,
   stats,
-  savedWeekBookArchive,
+  savedWeekBooks,
   weekBookCurrentDay,
   onClose,
   onUpdateSettings,
@@ -57,6 +63,8 @@ export function BauhausModal({
   const [downloadingBook, setDownloadingBook] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [exportedBook, setExportedBook] = useState<ExportedWeekBook | null>(null);
+  const [saveNote, setSaveNote] = useState<string | null>(null);
+  const [pickedBookId, setPickedBookId] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -64,22 +72,29 @@ export function BauhausModal({
     };
   }, [exportedBook]);
 
+  const selectedBook = savedWeekBooks.find((b) => b.id === pickedBookId) ?? savedWeekBooks.at(0);
+  const selectedBookId = selectedBook?.id;
+
+  // An export belongs to one book; drop it when another is picked or a new one is finished
+  useEffect(() => {
+    setExportedBook(null);
+    setSaveNote(null);
+  }, [selectedBookId]);
+
   if (!modal) return null;
 
-  const archiveDaysLeft = getArchiveDaysRemaining(savedWeekBookArchive);
-  const hasDownloadableBook = Boolean(savedWeekBookArchive && archiveDaysLeft > 0);
   const canShareReadyBook = Boolean(exportedBook && canShareExportedBook(exportedBook));
 
   const handleDownloadSavedBook = async () => {
-    if (!savedWeekBookArchive || downloadingBook) return;
+    if (!selectedBook || downloadingBook) return;
     audioEngine.playUiClick();
     setDownloadingBook(true);
     setDownloadProgress(5);
-    const result = await generateAnimatedWeekBook(savedWeekBookArchive, (pct) =>
+    const result = await generateAnimatedWeekBook(selectedBook, (pct) =>
       setDownloadProgress(pct),
     );
     setExportedBook(result);
-    triggerExportDownload(result);
+    setSaveNote(await saveExportedBook(result));
     setDownloadingBook(false);
     audioEngine.playWordVictory(5, true);
   };
@@ -364,7 +379,7 @@ export function BauhausModal({
                             <span className="w-3.5 h-3.5 border-[1.5px] border-black" style={{ backgroundColor: item.blue }} />
                             <span className="w-3.5 h-3.5 border-[1.5px] border-black" style={{ backgroundColor: item.yellow }} />
                             <span
-                              className="ml-1 px-2 py-0.5 text-[10px] font-display font-black uppercase border-[1.5px] border-black whitespace-nowrap"
+                              className="ml-1 px-2 py-0.5 text-[11px] font-display font-black uppercase border-[1.5px] border-black whitespace-nowrap"
                               style={{
                                 backgroundColor: active ? item.ink : 'transparent',
                                 color: active ? item.paper : item.ink,
@@ -389,7 +404,7 @@ export function BauhausModal({
                                 }}
                               />
                             </div>
-                            <div className="text-[10px] font-mono-num font-bold opacity-75">
+                            <div className="text-[11px] font-mono-num font-bold opacity-75">
                               {progressText}
                             </div>
                           </div>
@@ -400,27 +415,54 @@ export function BauhausModal({
                 </div>
               </div>
 
-              {/* Week Book Download (Stored for 7 days until replaced by next completed Week Book) */}
+              {/* Week Book Shelf: every finished book stays available to save or replay */}
               <div className="border-[3px] p-3.5 space-y-2.5" style={{ borderColor: palette.ink, backgroundColor: palette.card }}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-display font-extrabold text-sm">Week Book Download</div>
+                    <div className="font-display font-extrabold text-sm">Week Books</div>
                     <div className="text-xs opacity-75 leading-snug mt-0.5">
-                      before new book make, this will be available for downloading
+                      Finished books stay here. Pick one to save or replay.
                     </div>
                   </div>
-                  {hasDownloadableBook && (
+                  {selectedBook && (
                     <span
-                      className="px-2 py-0.5 border-[2px] font-mono-num font-bold text-[10px] shrink-0 whitespace-nowrap"
+                      className="px-2 py-0.5 border-[2px] font-mono-num font-bold text-[11px] shrink-0 whitespace-nowrap"
                       style={{ borderColor: palette.ink, backgroundColor: palette.yellow, color: palette.ink }}
                     >
-                      {archiveDaysLeft}d left
+                      {savedWeekBooks.length}
                     </span>
                   )}
                 </div>
 
-                {hasDownloadableBook ? (
+                {selectedBook ? (
                   <div className="space-y-2">
+                    <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto" role="group" aria-label="Finished Week Books">
+                      {savedWeekBooks.map((book) => {
+                        const picked = book.id === selectedBook.id;
+                        return (
+                          <button
+                            key={book.id}
+                            type="button"
+                            disabled={downloadingBook}
+                            aria-pressed={picked}
+                            onClick={() => {
+                              audioEngine.playUiClick();
+                              setPickedBookId(book.id);
+                            }}
+                            className="bauhaus-press h-10 px-2.5 border-[2px] border-l-[8px] font-mono-num font-bold text-[11px] whitespace-nowrap cursor-pointer disabled:opacity-60"
+                            style={{
+                              borderColor: palette.ink,
+                              borderLeftColor: PALETTES[book.paletteId]?.blue ?? palette.blue,
+                              backgroundColor: picked ? palette.yellow : palette.paper,
+                              color: palette.ink,
+                            }}
+                          >
+                            {formatWeek(book)}
+                          </button>
+                        );
+                      })}
+                    </div>
+
                     {downloadingBook && (
                       <div className="space-y-1">
                         <div className="flex justify-between text-[11px] font-bold">
@@ -447,7 +489,7 @@ export function BauhausModal({
                         <div className="flex items-center justify-between text-[11px] font-bold">
                           <span className="flex items-center gap-1">
                             <Check className="w-3.5 h-3.5" strokeWidth={3} />
-                            <span>{exportedBook.formatLabel} Ready</span>
+                            <span>{saveNote ?? `${exportedBook.formatLabel} Ready`}</span>
                           </span>
                           <span className="font-mono-num opacity-75">
                             {formatExportSize(exportedBook.blob.size)}
@@ -457,7 +499,12 @@ export function BauhausModal({
                           <a
                             href={exportedBook.url}
                             download={exportedBook.filename}
-                            onClick={() => audioEngine.playUiClick()}
+                            onClick={(e) => {
+                              audioEngine.playUiClick();
+                              if (!isNativeApp) return;
+                              e.preventDefault();
+                              void saveExportedBook(exportedBook).then(setSaveNote);
+                            }}
                             className="bauhaus-btn h-9 px-2.5 flex items-center justify-center gap-1.5 font-display font-black text-[11px] uppercase cursor-pointer no-underline"
                             style={{ backgroundColor: palette.red, color: '#F4F1DE' }}
                           >
@@ -496,7 +543,7 @@ export function BauhausModal({
                         onClick={() => {
                           audioEngine.playUiClick();
                           onClose();
-                          onReplayWeekBookFinale();
+                          onReplayWeekBookFinale(selectedBook);
                         }}
                         className="bauhaus-btn h-10 px-3 flex items-center justify-center gap-1.5 font-display font-black text-xs uppercase cursor-pointer disabled:opacity-60"
                         style={{ backgroundColor: palette.yellow, color: palette.ink }}
@@ -508,7 +555,7 @@ export function BauhausModal({
                   </div>
                 ) : (
                   <div className="text-[11px] font-semibold opacity-70">
-                    Day {weekBookCurrentDay}/7 in progress · Complete all 7 days to unlock your animated Week Book download.
+                    Day {weekBookCurrentDay}/7 in progress · Complete all 7 days to put your first Week Book here.
                   </div>
                 )}
               </div>
